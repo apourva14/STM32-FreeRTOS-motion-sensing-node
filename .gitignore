@@ -1,0 +1,26 @@
+# Build output
+build/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+
+# Renode / Robot Framework test output
+renode/results/
+log.html
+output.xml
+report.html
+*.robot.log
+robot_output.xml
+logs/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.swp
+
+# Your own scratch notes stay local unless you want to share them
+scratch/
