@@ -1,17 +1,19 @@
 /*
- * main.c - Phase 1, step 2: 84 MHz clock and a 1 ms SysTick; LD2 blinks at
- * exactly 1 Hz (500 ms on, 500 ms off).
+ * main.c - Phase 1, step 3: printf over the ST-LINK serial port and an echo
+ * test. LD2 keeps blinking at 1 Hz, now without blocking: main checks the
+ * time instead of waiting, so it can also answer the UART.
  *
- * Check on the real board: put a logic-analyzer probe on PA5 and measure the
- * period. It should be 1.000 s (+-1%, the accuracy of the HSI oscillator).
+ * On the Mac:  screen /dev/tty.usbmodem* 115200   and type something.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "clock.h"
 #include "gpio.h"
 #include "stm32f4xx.h"
 #include "systick.h"
+#include "uart.h"
 
 #define LED_PORT GPIOA
 #define LED_PIN  5u
@@ -24,12 +26,31 @@ int main(void)
     gpio_clock_enable(LED_PORT);
     gpio_init_output(LED_PORT, LED_PIN, false);
 
-    /* Without a UART yet, the LED is our only way to report a problem:
-     * blink fast (5 Hz) if the PLL did not start. */
-    const uint32_t half_period_ms = pll_ok ? 500u : 100u;
+    uart2_init(clock_pclk1_hz(), 115200u);
+
+    printf("\n\nmotion-node: Phase 1 bring-up\n");
+    printf("clock: %s, SYSCLK %lu Hz, PCLK1 %lu Hz, PCLK2 %lu Hz\n",
+           pll_ok ? "PLL" : "HSI (PLL failed!)", (unsigned long)SystemCoreClock,
+           (unsigned long)clock_pclk1_hz(), (unsigned long)clock_pclk2_hz());
+    printf("Type something: every character is echoed back.\n");
+
+    uint32_t last_blink_ms = millis();
 
     for (;;) {
-        gpio_toggle(LED_PORT, LED_PIN);
-        delay_ms(half_period_ms);
+        /* Blink: "has 500 ms passed since the last toggle?" Never blocks. */
+        if (millis() - last_blink_ms >= 500u) {
+            last_blink_ms += 500u;
+            gpio_toggle(LED_PORT, LED_PIN);
+        }
+
+        /* Echo: send back whatever arrives. Enter (CR) becomes a new line. */
+        uint8_t c;
+        while (uart2_read_byte(&c)) {
+            if (c == '\r') {
+                uart2_write("\r\n", 2);
+            } else {
+                uart2_write(&c, 1);
+            }
+        }
     }
 }

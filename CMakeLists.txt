@@ -22,15 +22,19 @@ set(CPU_FLAGS -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard)
 
 add_executable(app
     firmware/startup/startup.c
+    firmware/startup/syscalls.c
     firmware/drivers/clock.c
     firmware/drivers/gpio.c
     firmware/drivers/systick.c
+    firmware/drivers/uart.c
+    firmware/lib/ringbuf.c
     firmware/app/main.c
 )
 
 target_include_directories(app PRIVATE
     firmware/cmsis
     firmware/drivers
+    firmware/lib
     firmware/app
 )
 
@@ -49,6 +53,7 @@ target_link_options(app PRIVATE
     -T${CMAKE_SOURCE_DIR}/firmware/startup/boot.ld
     -nostartfiles                         # we provide our own startup code
     --specs=nano.specs                    # newlib-nano: a smaller C library
+    --specs=nosys.specs                   # empty stubs for OS calls we don't have (files, ...)
     -Wl,--gc-sections                     # drop unused functions and data
     -Wl,-Map=${CMAKE_BINARY_DIR}/app.map
     -Wl,--print-memory-usage
