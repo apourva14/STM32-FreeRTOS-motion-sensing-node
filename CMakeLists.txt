@@ -29,6 +29,9 @@ add_executable(app
     firmware/drivers/uart.c
     firmware/drivers/spi.c
     firmware/drivers/icm42688.c
+    firmware/drivers/exti.c
+    firmware/drivers/dma.c
+    firmware/drivers/imu_stream.c
     firmware/lib/ringbuf.c
     firmware/app/main.c
 )

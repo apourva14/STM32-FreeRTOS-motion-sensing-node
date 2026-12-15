@@ -1,10 +1,13 @@
 /*
- * main.c - Phase 1, step 4: talk to the ICM-42688-P IMU over SPI, polling.
+ * main.c - Phase 1, step 5: IMU samples arrive by interrupt + DMA.
  *
- * At start-up the firmware reads the IMU's WHO_AM_I register (expects 0x47),
- * configures it, then prints one sample every 200 ms. "Polling" means the
- * CPU asks for data when it wants it and waits for each SPI byte; step 5
- * replaces this with an interrupt + DMA so the CPU does not wait.
+ * Step 4 asked the IMU for data in a loop ("polling") and waited for every
+ * SPI byte. Now the IMU's data-ready pin starts each transfer and the DMA
+ * moves the bytes (drivers/imu_stream.c). All 1000 samples per second are
+ * read; the main loop only looks at the newest one when it wants to.
+ *
+ * Once per second it prints how many samples arrived in that second
+ * (should be 1000) and the newest sample.
  *
  * LD2 keeps blinking at 1 Hz and the UART still echoes what you type.
  *
@@ -19,6 +22,7 @@
 #include "clock.h"
 #include "gpio.h"
 #include "icm42688.h"
+#include "imu_stream.h"
 #include "stm32f4xx.h"
 #include "systick.h"
 #include "uart.h"
@@ -26,7 +30,7 @@
 #define LED_PORT GPIOA
 #define LED_PIN  5u
 
-#define PRINT_PERIOD_MS 200u
+#define REPORT_PERIOD_MS 1000u
 
 static void print_sample(const icm42688_sample_t *s)
 {
@@ -59,6 +63,8 @@ int main(void)
     const bool imu_ok = (imu_status == ICM_OK);
     if (imu_ok) {
         printf("imu: ICM-42688-P found (WHO_AM_I = 0x%02X)\n", who);
+        imu_stream_start();
+        printf("imu: streaming with EXTI (PC7) + DMA2\n");
     } else {
         /* Typical causes on real hardware: MISO/MOSI swapped, CS not wired,
          * breakout not powered, or SPI mode wrong. 0x00 or 0xFF usually
@@ -69,7 +75,8 @@ int main(void)
     printf("Type something: every character is echoed back.\n");
 
     uint32_t last_blink_ms = millis();
-    uint32_t last_print_ms = millis();
+    uint32_t last_report_ms = millis();
+    uint32_t last_samples = imu_stream_samples();
 
     for (;;) {
         /* Blink: "has 500 ms passed since the last toggle?" Never blocks. */
@@ -78,14 +85,22 @@ int main(void)
             gpio_toggle(LED_PORT, LED_PIN);
         }
 
-        /* Read and print one IMU sample every PRINT_PERIOD_MS. */
-        if (imu_ok && millis() - last_print_ms >= PRINT_PERIOD_MS) {
-            last_print_ms += PRINT_PERIOD_MS;
-            icm42688_sample_t sample;
-            if (icm42688_read_sample(&sample)) {
+        /* Once per second: sample rate, health counters, newest sample. */
+        if (imu_ok && millis() - last_report_ms >= REPORT_PERIOD_MS) {
+            last_report_ms += REPORT_PERIOD_MS;
+
+            const uint32_t samples = imu_stream_samples();
+            printf("stream: %lu samples/s, %lu missed, %lu errors\n",
+                   (unsigned long)(samples - last_samples),
+                   (unsigned long)imu_stream_missed(),
+                   (unsigned long)imu_stream_errors());
+            last_samples = samples;
+
+            uint8_t raw[ICM_DATA_LEN];
+            if (imu_stream_latest(raw)) {
+                icm42688_sample_t sample;
+                icm42688_convert(raw, &sample);
                 print_sample(&sample);
-            } else {
-                printf("imu: SPI timeout\n");
             }
         }
 

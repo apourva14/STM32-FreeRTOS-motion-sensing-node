@@ -35,3 +35,10 @@ imu: Sensors.ICM42688P @ spi1
 
 gpioPortB:
     6 -> imu@0
+
+// SPI1 asks DMA2 stream 0 to collect each received byte (SPI1_RX is DMA2
+// stream 0, channel 3 on the real chip). Renode 1.16 spells this connection
+// "DMARecieve"; newer Renode versions renamed it "DMAReceive". It must match
+// the Renode version you run.
+spi1:
+    DMARecieve -> dma2@0

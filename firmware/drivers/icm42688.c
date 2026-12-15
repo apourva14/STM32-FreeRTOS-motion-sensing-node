@@ -15,6 +15,7 @@
 #define INT_CONFIG_INT1_PULSED_PUSHPULL_ACTIVE_HIGH 0x03u  /* bit1 push-pull, bit0 active high, bit2=0 pulsed */
 #define INT_CONFIG0_DRDY_CLEAR_ON_DATA_READ 0x20u          /* [5:4] = 10b */
 #define INT_CONFIG1_ASYNC_RESET   0x10u
+#define INT_SOURCE0_UI_DRDY_INT1_EN 0x08u   /* bit 3 */
 #define PWR_MGMT0_ACCEL_GYRO_LN   0x0Fu   /* [3:2] gyro = 11 low noise, [1:0] accel = 11 low noise */
 #define ODR_1KHZ                  0x06u
 #define GYRO_FS_1000DPS           (1u << 5)
@@ -93,6 +94,10 @@ icm42688_status_t icm42688_init(uint8_t *who_am_i)
      * burst read touches them on every sample, so the interrupt re-arms
      * without an extra read of INT_STATUS. */
     icm42688_write_reg(ICM_REG_INT_CONFIG0, INT_CONFIG0_DRDY_CLEAR_ON_DATA_READ);
+
+    /* Route "data ready" to the INT1 pin, and nothing else. (After reset
+     * this register routes "reset done" to INT1; we replace that.) */
+    icm42688_write_reg(ICM_REG_INT_SOURCE0, INT_SOURCE0_UI_DRDY_INT1_EN);
 
     /* Full-scale range and output data rate. */
     icm42688_write_reg(ICM_REG_GYRO_CONFIG0, GYRO_FS_1000DPS | ODR_1KHZ);

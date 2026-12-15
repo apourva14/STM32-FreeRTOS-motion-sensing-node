@@ -108,6 +108,25 @@ Finds The IMU Over SPI
     Start Emulation
     Wait For Line On Uart   imu: ICM-42688-P found (WHO_AM_I = 0x47)
 
+Streams 1000 Samples Per Second
+    [Documentation]         Step 5: every data-ready pulse (1 kHz) on PC7 starts a DMA transfer.
+    ...                     The firmware counts completed transfers and prints the count each
+    ...                     second; none may be missed and the DMA must report no errors.
+    Create Nucleo
+    Start Emulation
+    Wait For Line On Uart   imu: streaming with EXTI (PC7) + DMA2
+    Wait For Line On Uart   stream: (999|1000|1001) samples/s, 0 missed, 0 errors    treatAsRegex=true
+    Wait For Line On Uart   stream: (999|1000|1001) samples/s, 0 missed, 0 errors    treatAsRegex=true
+
+Chip Select Is Released Between Transfers
+    [Documentation]         PB6 (IMU chip select) must be high whenever no transfer is running.
+    ...                     GPIOB_ODR is at 0x40020414; bit 6 is PB6.
+    Create Nucleo
+    Run For Seconds         0.5
+    ${odr}=                 Read Register           0x40020414
+    ${cs}=                  Evaluate                (${odr} >> 6) & 1
+    Should Be Equal As Integers     ${cs}       1
+
 Prints IMU Samples
     [Documentation]         Board lying flat: about +1 g on Z, nothing on X and Y, no rotation.
     ...                     The model reports 25 C.
