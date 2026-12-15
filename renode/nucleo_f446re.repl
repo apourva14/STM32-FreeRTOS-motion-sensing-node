@@ -13,6 +13,12 @@
 
 using "platforms/cpus/stm32f4.repl"
 
+// SysTick: Renode does not derive its speed from the RCC settings, so tell
+// it the core clock the firmware sets up (84 MHz, firmware/drivers/clock.c).
+// Without this, a 1 ms tick in firmware would not be 1 ms of simulated time.
+nvic:
+    systickFrequency: 84000000
+
 // LD2, the green user LED on PA5.
 LD2: Miscellaneous.LED @ gpioPortA 5
 

@@ -10,7 +10,7 @@
  * interrupt, in the exact order the hardware expects:
  *   position = 16 + IRQ number  (positions 0-15 are Cortex-M system exceptions)
  * A handler in the wrong position means the wrong code runs, so this table
- * was generated from the IRQn_Type list in stm32f446xx.h (RM0390 table 38).
+ * was generated from the IRQn_Type list in stm32f446xx.h (RM0390, "Vector table" in the interrupts chapter).
  *
  * Every handler is a "weak alias" of Default_Handler: if you write a function
  * with the same name anywhere (e.g. USART2_IRQHandler in uart.c), the linker

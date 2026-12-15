@@ -22,11 +22,15 @@ set(CPU_FLAGS -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard)
 
 add_executable(app
     firmware/startup/startup.c
+    firmware/drivers/clock.c
+    firmware/drivers/gpio.c
+    firmware/drivers/systick.c
     firmware/app/main.c
 )
 
 target_include_directories(app PRIVATE
     firmware/cmsis
+    firmware/drivers
     firmware/app
 )
 
