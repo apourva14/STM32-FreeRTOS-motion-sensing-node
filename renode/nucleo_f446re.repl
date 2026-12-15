@@ -1,0 +1,20 @@
+// nucleo_f446re.repl - Renode platform description for the Nucleo-F446RE.
+//
+// Renode has no ready-made F446 board, so we start from its generic STM32F4
+// description and add what differs. The F446 and the F407 that stm32f4.repl
+// describes have the peripherals used in Phase 1 (RCC, GPIO, USART, SPI,
+// DMA, EXTI) at the same addresses.
+//
+// Known differences that do not matter for Phase 1:
+//   - stm32f4.repl declares 2 MB of flash and 256 KB of RAM; the F446 has
+//     512 KB and 128 KB. Our linker script only uses what the F446 has.
+//   - The clock tree (RCC) is a model: it reports "ready" flags but does not
+//     make the simulated CPU faster or slower. Simulated time is not real timing.
+
+using "platforms/cpus/stm32f4.repl"
+
+// LD2, the green user LED on PA5.
+LD2: Miscellaneous.LED @ gpioPortA 5
+
+gpioPortA:
+    5 -> LD2@0

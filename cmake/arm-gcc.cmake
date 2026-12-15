@@ -19,8 +19,6 @@ set(CMAKE_SIZE         arm-none-eabi-size)
 # compiling.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
-set(CMAKE_EXECUTABLE_SUFFIX ".elf")
-
 # Only look for libraries and headers in the cross-compiler's folders.
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)

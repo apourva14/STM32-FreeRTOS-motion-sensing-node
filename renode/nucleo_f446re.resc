@@ -1,0 +1,15 @@
+:name: Nucleo-F446RE motion node
+:description: Runs build/app.elf on a simulated Nucleo-F446RE.
+
+# Usage (from the repository root):
+#   renode renode/nucleo_f446re.resc
+# then type "start" in the Monitor window. Another firmware file:
+#   renode -e '$elf=@path/to/other.elf' renode/nucleo_f446re.resc
+
+$name?="nucleo-f446re"
+$elf?=@build/app.elf
+
+mach create $name
+machine LoadPlatformDescription @renode/nucleo_f446re.repl
+
+sysbus LoadELF $elf
