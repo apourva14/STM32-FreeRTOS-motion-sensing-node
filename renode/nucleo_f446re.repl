@@ -24,3 +24,14 @@ LD2: Miscellaneous.LED @ gpioPortA 5
 
 gpioPortA:
     5 -> LD2@0
+
+// The ICM-42688-P IMU on SPI1. Renode has no model for this chip, so this
+// project provides one: renode/models/ICM42688P.cs (load it with "include"
+// before this file; the .resc and the .robot files do that for you).
+//   chip select (CS)   <- PB6, driven by the firmware as a plain GPIO
+//   INT1 (data ready)  -> PC7
+imu: Sensors.ICM42688P @ spi1
+    IRQ -> gpioPortC@7
+
+gpioPortB:
+    6 -> imu@0

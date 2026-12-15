@@ -9,7 +9,13 @@
 $name?="nucleo-f446re"
 $elf?=@build/app.elf
 
+# Our own model of the ICM-42688-P IMU (compiled by Renode when loaded).
+include @renode/models/ICM42688P.cs
+
 mach create $name
 machine LoadPlatformDescription @renode/nucleo_f446re.repl
 
 sysbus LoadELF $elf
+
+# Open a window showing what the firmware prints on USART2.
+showAnalyzer sysbus.usart2

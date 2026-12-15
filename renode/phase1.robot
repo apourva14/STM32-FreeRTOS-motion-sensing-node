@@ -10,7 +10,7 @@ These tests prove logic, not timing: Renode does not model clock-accurate
 execution, so measure timing on the real board.
 
 *** Settings ***
-Suite Setup         Setup
+Suite Setup         Load Models
 Suite Teardown      Teardown
 Test Setup          Reset Emulation
 Test Teardown       Test Teardown
@@ -21,6 +21,11 @@ ${ROOT}             ${CURDIR}/..
 ${ELF}              ${ROOT}/build/app.elf
 
 *** Keywords ***
+Load Models
+    [Documentation]         Start Renode, then compile our IMU model once for the whole suite.
+    Setup
+    Execute Command         include @${ROOT}/renode/models/ICM42688P.cs
+
 Create Nucleo
     Execute Command         mach create "nucleo-f446re"
     Execute Command         machine LoadPlatformDescription @${ROOT}/renode/nucleo_f446re.repl
@@ -35,6 +40,10 @@ LED Should Be
     [Arguments]             ${expected}
     ${state}=               Execute Command         sysbus.gpioPortA.LD2 State
     Should Be Equal         ${state.strip()}        ${expected}
+
+Set IMU
+    [Arguments]             ${property}             ${value}
+    Execute Command         sysbus.spi1.imu ${property} ${value}
 
 Read Register
     [Arguments]             ${address}
@@ -92,3 +101,28 @@ Echoes What It Receives
     Wait For Line On Uart   Type something
     Write Line To Uart      hello motion node
     Write Line To Uart      second line works too
+
+Finds The IMU Over SPI
+    [Documentation]         The firmware reads WHO_AM_I (register 0x75) over SPI1 and expects 0x47.
+    Create Nucleo
+    Start Emulation
+    Wait For Line On Uart   imu: ICM-42688-P found (WHO_AM_I = 0x47)
+
+Prints IMU Samples
+    [Documentation]         Board lying flat: about +1 g on Z, nothing on X and Y, no rotation.
+    ...                     The model reports 25 C.
+    Create Nucleo
+    Start Emulation
+    Wait For Line On Uart   imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
+
+Samples Follow Tilt And Rotation
+    [Documentation]         Change what the simulated IMU "feels" and check the printed values
+    ...                     follow. This exercises the whole path: burst read, byte order, sign,
+    ...                     and the LSB-to-g / LSB-to-dps scale factors.
+    Create Nucleo
+    Start Emulation
+    Wait For Line On Uart   imu: ICM-42688-P found
+    Set IMU                 AccelerationX           0.5
+    Set IMU                 AccelerationZ           -0.866
+    Set IMU                 AngularRateY            -90
+    Wait For Line On Uart   imu: acc[g] +0.500 +0.000 -0.866 | gyr[dps] +0.0 -90.0 +0.0

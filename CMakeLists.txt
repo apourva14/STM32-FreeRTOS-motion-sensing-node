@@ -27,6 +27,8 @@ add_executable(app
     firmware/drivers/gpio.c
     firmware/drivers/systick.c
     firmware/drivers/uart.c
+    firmware/drivers/spi.c
+    firmware/drivers/icm42688.c
     firmware/lib/ringbuf.c
     firmware/app/main.c
 )
@@ -54,6 +56,7 @@ target_link_options(app PRIVATE
     -nostartfiles                         # we provide our own startup code
     --specs=nano.specs                    # newlib-nano: a smaller C library
     --specs=nosys.specs                   # empty stubs for OS calls we don't have (files, ...)
+    -u _printf_float                      # let printf print floats (%f); nano leaves it out
     -Wl,--gc-sections                     # drop unused functions and data
     -Wl,-Map=${CMAKE_BINARY_DIR}/app.map
     -Wl,--print-memory-usage
