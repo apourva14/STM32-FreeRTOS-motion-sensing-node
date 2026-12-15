@@ -12,7 +12,7 @@ The work follows the step-by-step guide in phases. Each phase ends with a
 | Phase | What | Status |
 |---|---|---|
 | 0 | Hardware list, tools, repository, pin plan | done |
-| 1 | Bare-metal bring-up, no HAL: startup code, clocks, UART, SPI IMU, EXTI + DMA | in progress |
+| 1 | Bare-metal bring-up, no HAL: startup code, clocks, UART, SPI IMU, EXTI + DMA | done in simulation; hardware checks to do |
 | 2 | FreeRTOS tasks, Madgwick fusion, binary telemetry, SD-card logging | – |
 | 3 | A/B bootloader with CRC checks, UART updates and rollback | – |
 | 4 | Unit tests, GitHub Actions CI, hardware-in-the-loop tests with a Pico | – |
@@ -48,6 +48,87 @@ out of the box, so this repository adds them:
 - **ICM-42688-P**: [renode/models/ICM42688P.cs](renode/models/ICM42688P.cs)
   is a small model of the IMU (registers, SPI, data-ready interrupt). Renode
   compiles it when the simulation starts.
+
+## Phase 1: what the firmware does now
+
+On power-up it switches to 84 MHz, prints a banner on the ST-LINK serial
+port (115200 baud), finds the IMU over SPI, and then reads all 1000
+samples per second using the IMU's data-ready interrupt and DMA. Once per
+second it prints:
+
+```
+stream: 1000 samples/s, 0 missed, 0 errors
+imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
+```
+
+LD2 blinks at 1 Hz, and anything you type is echoed back.
+
+Each step of the guide is a commit with a tag, so you can read it one step at
+a time. [docs/phase1.md](docs/phase1.md) explains each step and what to look
+for.
+
+| Tag | Step |
+|---|---|
+| `phase1-step1` | startup code, linker script, blink |
+| `phase1-step2` | 84 MHz clock tree, 1 ms SysTick |
+| `phase1-step3` | interrupt-driven UART, ring buffers, `printf` |
+| `phase1-step4` | SPI driver, ICM-42688-P, polling |
+| `phase1-step5` | data-ready interrupt (EXTI) + DMA |
+
+## Build, simulate, test
+
+**Build** (from the repository root):
+
+```sh
+cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-gcc.cmake
+cmake --build build          # -> build/app.elf, build/app.bin, build/app.map
+```
+
+**Run it in Renode** (a window shows the UART output):
+
+```sh
+renode renode/nucleo_f446re.resc
+# in the Renode Monitor window:
+start
+# "tilt" the simulated IMU and watch the printed values change:
+sysbus.spi1.imu AccelerationX 0.5
+sysbus.spi1.imu AngularRateZ 90
+```
+
+On macOS the `renode` command is inside the app bundle, so use
+`/Applications/Renode.app/Contents/MacOS/renode` if it is not on your PATH.
+Start it from the repository root: the script's paths are relative to it.
+
+**Run the automated tests** (10 tests: LED, clock, UART, IMU, DMA rate):
+
+```sh
+renode-test renode/phase1.robot
+```
+
+`renode-test` needs Renode's Python test requirements installed. On a Mac the
+Docker route below is the easiest way to run the tests.
+
+**Or do all of it in Docker**, with nothing installed but Docker:
+
+```sh
+docker build -t motion-node docker/
+docker run --rm -v "$PWD":/work motion-node sh -c \
+  'cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-gcc.cmake && cmake --build build && renode-test renode/phase1.robot'
+```
+
+The `build/` folder remembers where it was configured. When switching
+between Docker and a native build, delete it first (`rm -rf build`).
+
+**Flash the real board** (Nucleo connected by USB):
+
+```sh
+st-flash write build/app.bin 0x08000000
+screen /dev/tty.usbmodem* 115200      # quit: Ctrl-A then K
+```
+
+Then work through "Still to do on the real board" in
+[docs/phase1.md](docs/phase1.md) and fill in
+[docs/measurements.md](docs/measurements.md).
 
 ## Repository layout
 
