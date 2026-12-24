@@ -6,34 +6,6 @@ a computer. It will also get its own bootloader, so new firmware can be
 installed over a serial cable and rolled back automatically if it is broken,
 without a programmer.
 
-> **New to embedded? Start with [docs/getting-started.md](docs/getting-started.md).**
-> It runs the firmware in a simulator on your Mac (no board needed) in a few
-> commands, explains what you see, and shows the order to read the code in.
-> Unfamiliar words: [docs/glossary.md](docs/glossary.md).
-
-```sh
-./run.sh setup    # once: makes a Docker image with all the tools
-./run.sh demo     # build, then watch a guided simulation
-./run.sh test     # build, then run the 10 automated tests
-./run.sh sim      # build, then try the simulator yourself
-```
-
-The work follows the step-by-step guide in phases. Each phase ends with a
-"Done when" checklist.
-
-| Phase | What | Status |
-|---|---|---|
-| 0 | Hardware list, tools, repository, pin plan | done |
-| 1 | Bare-metal bring-up, no HAL: startup code, clocks, UART, SPI IMU, EXTI + DMA | done in simulation; hardware checks to do |
-| 2 | FreeRTOS tasks, Madgwick fusion, binary telemetry, SD-card logging | – |
-| 3 | A/B bootloader with CRC checks, UART updates and rollback | – |
-| 4 | Unit tests, GitHub Actions CI, hardware-in-the-loop tests with a Pico | – |
-| 5 | (optional) TinyML on the node | – |
-
-**Rule for this project: simulation proves logic, hardware proves timing.**
-Any timing number (jitter, latency, CPU load) is only real when measured on
-the board with a logic analyzer or scope.
-
 ## Where this fits: the PPBv2 robot
 
 This node is being built as the IMU for
@@ -45,6 +17,31 @@ still missing to meet PPBv2's `/vio/imu` requirements, are in
 [docs/ppbv2.md](docs/ppbv2.md).
 
 ![Where the motion-sensing node fits in PPBv2](docs/media/ppbv2-fit.png)
+
+## Demo
+
+The firmware running in the Renode simulator (`./run.sh demo`). The simulated
+board is tilted 30°, spun at 90°/s, then turned upside down, and the firmware's
+readings follow:
+
+![./run.sh demo: the firmware running in Renode while the simulated IMU is tilted, spun and flipped](docs/media/phase1-demo.gif)
+
+<sub>Real output of `./run.sh demo`, replayed at reading speed. Still image
+of the whole run: [docs/media/phase1-demo.png](docs/media/phase1-demo.png).</sub>
+
+## Try it
+
+> **New to embedded? Start with [docs/getting-started.md](docs/getting-started.md).**
+> It runs the firmware in a simulator on your Mac (no board needed) in a few
+> commands, explains what you see, and shows the order to read the code in.
+> Unfamiliar words: [docs/glossary.md](docs/glossary.md).
+
+```sh
+./run.sh setup    # once: makes a Docker image with all the tools
+./run.sh demo     # build, then watch a guided simulation
+./run.sh test     # build, then run the 10 automated tests
+./run.sh sim      # build, then try the simulator yourself
+```
 
 ## Hardware (about $60-80)
 
@@ -73,6 +70,24 @@ out of the box, so this repository adds them:
   is a small model of the IMU (registers, SPI, data-ready interrupt). Renode
   compiles it when the simulation starts.
 
+## Progress
+
+The work follows the step-by-step guide in phases. Each phase ends with a
+"Done when" checklist.
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Hardware list, tools, repository, pin plan | done |
+| 1 | Bare-metal bring-up, no HAL: startup code, clocks, UART, SPI IMU, EXTI + DMA | done in simulation; hardware checks to do |
+| 2 | FreeRTOS tasks, Madgwick fusion, binary telemetry, SD-card logging | – |
+| 3 | A/B bootloader with CRC checks, UART updates and rollback | – |
+| 4 | Unit tests, GitHub Actions CI, hardware-in-the-loop tests with a Pico | – |
+| 5 | (optional) TinyML on the node | – |
+
+**Rule for this project: simulation proves logic, hardware proves timing.**
+Any timing number (jitter, latency, CPU load) is only real when measured on
+the board with a logic analyzer or scope.
+
 ## Phase 1: what the firmware does now
 
 On power-up it switches to 84 MHz, prints a banner on the ST-LINK serial
@@ -86,15 +101,6 @@ imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
 ```
 
 LD2 blinks at 1 Hz, and anything you type is echoed back.
-
-**See it running in the simulator** (`./run.sh demo`). The simulated board
-is tilted 30°, spun at 90°/s, then turned upside down, and the firmware's
-readings follow:
-
-![./run.sh demo: the firmware running in Renode while the simulated IMU is tilted, spun and flipped](docs/media/phase1-demo.gif)
-
-<sub>Real output of `./run.sh demo`, replayed at reading speed. Still image
-of the whole run: [docs/media/phase1-demo.png](docs/media/phase1-demo.png).</sub>
 
 **All 10 simulation tests passing** (`./run.sh test`):
 
