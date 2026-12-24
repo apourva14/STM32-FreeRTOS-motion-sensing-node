@@ -6,6 +6,18 @@ a computer. It will also get its own bootloader, so new firmware can be
 installed over a serial cable and rolled back automatically if it is broken,
 without a programmer.
 
+> **New to embedded? Start with [docs/getting-started.md](docs/getting-started.md).**
+> It runs the firmware in a simulator on your Mac (no board needed) in a few
+> commands, explains what you see, and shows the order to read the code in.
+> Unfamiliar words: [docs/glossary.md](docs/glossary.md).
+
+```sh
+./run.sh setup    # once: makes a Docker image with all the tools
+./run.sh demo     # build, then watch a guided simulation
+./run.sh test     # build, then run the 10 automated tests
+./run.sh sim      # build, then try the simulator yourself
+```
+
 The work follows the step-by-step guide in phases. Each phase ends with a
 "Done when" checklist.
 
@@ -77,6 +89,12 @@ for.
 
 ## Build, simulate, test
 
+The easy way is `./run.sh` (see the top of this page). It runs everything
+inside Docker, so the only thing to install is Docker Desktop.
+[docs/getting-started.md](docs/getting-started.md) walks through it. The
+rest of this section shows the commands it runs, for when you install the
+tools yourself (see "Tools" below).
+
 **Build** (from the repository root):
 
 ```sh
@@ -87,7 +105,7 @@ cmake --build build          # -> build/app.elf, build/app.bin, build/app.map
 **Run it in Renode** (a window shows the UART output):
 
 ```sh
-renode renode/nucleo_f446re.resc
+renode renode/nucleo_f446re.resc     # or renode/demo.resc for the guided demo
 # in the Renode Monitor window:
 start
 # "tilt" the simulated IMU and watch the printed values change:
@@ -105,24 +123,16 @@ Start it from the repository root: the script's paths are relative to it.
 renode-test renode/phase1.robot
 ```
 
-`renode-test` needs Renode's Python test requirements installed. On a Mac the
-Docker route below is the easiest way to run the tests.
-
-**Or do all of it in Docker**, with nothing installed but Docker:
-
-```sh
-docker build -t motion-node docker/
-docker run --rm -v "$PWD":/work motion-node sh -c \
-  'cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-gcc.cmake && cmake --build build && renode-test renode/phase1.robot'
-```
+`renode-test` needs Renode's Python test requirements installed, which is
+why `./run.sh test` is the easier route on a Mac.
 
 The `build/` folder remembers where it was configured. When switching
-between Docker and a native build, delete it first (`rm -rf build`).
+between Docker and a native build, delete it first (`./run.sh clean`).
 
-**Flash the real board** (Nucleo connected by USB):
+**Flash the real board** (Nucleo connected by USB, `brew install stlink`):
 
 ```sh
-st-flash write build/app.bin 0x08000000
+./run.sh flash                        # = st-flash --reset write build/app.bin 0x08000000
 screen /dev/tty.usbmodem* 115200      # quit: Ctrl-A then K
 ```
 
@@ -141,8 +151,10 @@ firmware/
   app/          main.c
 cmake/          CMake toolchain file for arm-none-eabi-gcc
 renode/         Renode platform, start script, IMU model, Robot Framework tests
-docker/         optional container with the toolchain + Renode
-docs/           pin plan, clock tree, measurements
+docker/         container with the toolchain + Renode (used by run.sh)
+docs/           getting started, glossary, Phase 1 walkthrough, pin plan,
+                clock tree, measurements
+run.sh          one command per task: setup, build, test, demo, sim, flash
 ```
 
 Folders for later phases (`firmware/boot/`, `firmware/third_party/`, `host/`,

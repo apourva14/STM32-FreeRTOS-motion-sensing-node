@@ -1,5 +1,9 @@
 # Phase 1 walkthrough: bare-metal bring-up
 
+> First time here? Do [getting-started.md](getting-started.md) first, so you
+> have seen the firmware run. Look up unfamiliar words in the
+> [glossary](glossary.md).
+
 This page explains what each Phase 1 step adds and why, in the order the
 code was written. Every step has a git tag, so you can check out one step at
 a time and read only what changed:

@@ -1,0 +1,38 @@
+:name: Guided demo
+:description: Runs the firmware and moves the simulated IMU, with no typing needed.
+
+# demo.resc - A short guided tour of the simulation.
+#
+# Run it with:   ./run.sh demo
+#
+# What happens: the normal start script loads the board and the firmware.
+# This script then lets the simulation run for a while, changes what the
+# simulated IMU "feels" (as if you picked up and moved the board), and
+# runs a little longer after each change. The firmware prints one report per
+# second, so each step shows the new values.
+#
+# "log" just prints a caption. "emulation RunFor" runs that much SIMULATED
+# time; on your computer it may take longer or shorter than that.
+
+include @renode/nucleo_f446re.resc
+
+log "STEP 1 - The board lies flat on a table. Gravity pulls down, so the IMU feels +1 g on its Z axis and 0 on X and Y. Nothing rotates, so the gyro reads 0."
+emulation RunFor "2.1"
+
+log "STEP 2 - Tilt the board 30 degrees to the side. Gravity now splits between X (sin 30 = 0.5 g) and Z (cos 30 = 0.866 g)."
+sysbus.spi1.imu AccelerationX 0.5
+sysbus.spi1.imu AccelerationZ 0.866
+emulation RunFor "1"
+
+log "STEP 3 - Lay it flat again and spin it like a record player: 90 degrees per second around Z. Only the gyro Z value changes."
+sysbus.spi1.imu AccelerationX 0
+sysbus.spi1.imu AccelerationZ 1
+sysbus.spi1.imu AngularRateZ 90
+emulation RunFor "1"
+
+log "STEP 4 - Stop spinning and turn it upside down. Z becomes -1 g. The sample rate stays at 1000 per second the whole time."
+sysbus.spi1.imu AngularRateZ 0
+sysbus.spi1.imu AccelerationZ -1
+emulation RunFor "1"
+
+log "END - That was the real firmware (build/app.elf) running on a simulated STM32. Try it yourself: ./run.sh sim"
