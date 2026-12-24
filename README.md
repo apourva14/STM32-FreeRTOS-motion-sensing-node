@@ -34,6 +34,18 @@ The work follows the step-by-step guide in phases. Each phase ends with a
 Any timing number (jitter, latency, CPU load) is only real when measured on
 the board with a logic analyzer or scope.
 
+## Where this fits: the PPBv2 robot
+
+This node is being built as the IMU for
+[PPBv2](https://github.com/YiyuanLinXX/PPBv2), a field robot that
+photographs crops. PPBv2 is adding visual-inertial odometry (camera + IMU) so
+it can keep localizing under canopy, where RTK GNSS drops out. That stage's
+IMU hardware is listed as "not started" in PPBv2. The details, and what is
+still missing to meet PPBv2's `/vio/imu` requirements, are in
+[docs/ppbv2.md](docs/ppbv2.md).
+
+![Where the motion-sensing node fits in PPBv2](docs/media/ppbv2-fit.png)
+
 ## Hardware (about $60-80)
 
 | Item | Why |
@@ -165,8 +177,8 @@ firmware/
 cmake/          CMake toolchain file for arm-none-eabi-gcc
 renode/         Renode platform, start script, IMU model, Robot Framework tests
 docker/         container with the toolchain + Renode (used by run.sh)
-docs/           getting started, glossary, Phase 1 walkthrough, pin plan,
-                clock tree, measurements
+docs/           getting started, glossary, Phase 1 walkthrough, PPBv2 fit,
+                pin plan, clock tree, measurements
 run.sh          one command per task: setup, build, test, demo, sim, flash
 ```
 
@@ -196,3 +208,8 @@ CMake and Renode in one container.
 and Arm ([CMSIS_5](https://github.com/ARM-software/CMSIS_5) 5.9.0), both under
 the Apache License 2.0 (licence files in that folder). No licence has been
 chosen yet for the rest of the project.
+
+The PPBv2 robot photo in `docs/media/ppbv2/` and the PPBv2 module layout in
+`docs/media/ppbv2-fit.png` come from the
+[PPBv2 repository](https://github.com/YiyuanLinXX/PPBv2) (MIT License,
+© 2025 Yiyuan Lin; licence text in that folder).

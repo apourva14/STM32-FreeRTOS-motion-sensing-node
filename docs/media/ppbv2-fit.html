@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<!--
+  ppbv2-fit.html - Source of docs/media/ppbv2-fit.png: where this project fits
+  in the PPBv2 robot. Edit this file, then re-render the PNG (needs Chrome):
+
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+      --hide-scrollbars --window-size=1800,1160 --screenshot=docs/media/ppbv2-fit.png \
+      "file://$PWD/docs/media/ppbv2-fit.html"
+
+  Photo and module layout/colours: PPBv2 README (MIT License, (c) 2025 Yiyuan
+  Lin, see ppbv2/LICENSE-PPBv2.txt). Requirements: PPBv2_VIO/README.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where the motion-sensing node fits in PPBv2</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1800px; height: 1160px; background: #fff;
+         font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #222; position: relative; }
+  .abs { position: absolute; }
+  h1 { margin: 0; font-size: 40px; font-weight: 700; }
+  .sub { font-size: 20px; line-height: 1.45; color: #444; width: 1740px; }
+  .sub b { color: #1b5e20; }
+  .cap { font-size: 15px; color: #777; }
+  .panel { border: 2px solid #d0d0d0; border-radius: 14px; background: #fafafa; padding: 20px 24px; }
+  .panel h2 { margin: 0 0 12px; font-size: 22px; }
+  .row { display: flex; gap: 12px; font-size: 17px; line-height: 1.35; margin: 9px 0; }
+  .mark { flex: 0 0 26px; height: 26px; border-radius: 13px; color: #fff; font-weight: 700;
+          text-align: center; line-height: 26px; font-size: 16px; }
+  .ok { background: #2e7d32; } .todo { background: #e08a00; }
+  .row small { color: #666; font-size: 15px; }
+  code { font-family: Menlo, monospace; font-size: 15px; background: #eee; padding: 0 4px; border-radius: 4px; }
+  .foot { font-size: 14px; color: #888; }
+</style>
+</head>
+<body>
+
+<div class="abs" style="left:30px; top:24px;">
+  <h1>Where the motion-sensing node fits in PPBv2</h1>
+</div>
+<div class="abs sub" style="left:30px; top:78px;">
+  PPBv2 is adding stereo <b>visual-inertial odometry (VIO)</b> so it can keep track of where it is under the
+  canopy, where RTK GNSS drops out. The VIO stage needs a navigation camera and an <b>IMU</b>; that hardware
+  step is marked <i>"not started"</i> in <code>PPBv2_VIO</code>. This project builds that IMU.
+</div>
+
+<!-- Left: the robot today -->
+<img class="abs" src="ppbv2/ppbv2_robot.jpg" style="left:30px; top:170px; width:660px; border-radius:10px; border:1px solid #ddd;">
+<div class="abs cap" style="left:30px; top:582px; width:660px;">PPBv2 today: Farm-ng Amiga base, dual RTK GNSS, Raspberry Pi 5 + Jetson AGX Orin, stereo phenotyping cameras. Photo: PPBv2 README.</div>
+
+<div class="abs panel" style="left:30px; top:630px; width:660px; height:470px;">
+  <h2>PPBv2's IMU requirements (<code>/vio/imu</code>) vs. this project</h2>
+  <div class="row"><div class="mark ok">✓</div><div>Raw gyro + accel, every sample, high rate<br><small>Phase 1: 1000 samples/s via data-ready interrupt + DMA, none missed (in simulation)</small></div></div>
+  <div class="row"><div class="mark todo">!</div><div>Range ≥ ±16 g<br><small>firmware uses ±8 g today; the ICM-42688-P can do ±16 g (small change in <code>icm42688.c</code>)</small></div></div>
+  <div class="row"><div class="mark todo">!</div><div>Units rad/s and m/s²<br><small>firmware sends deg/s and g; convert in the ROS 2 driver (× π/180, × 9.81)</small></div></div>
+  <div class="row"><div class="mark todo">!</div><div>Hardware-synchronized timestamps<br><small>proposal: the STM32 triggers the navigation camera, so camera and IMU share one clock</small></div></div>
+  <div class="row"><div class="mark todo">!</div><div>ROS 2 Humble driver on the Jetson publishing <code>/vio/imu</code><br><small>host side, after Phase 2's binary telemetry protocol</small></div></div>
+  <div class="row"><div class="mark todo">!</div><div>Calibration: Allan variance (IMU noise) + Kalibr (camera–IMU)<br><small>on the robot, with the node mounted rigidly next to the camera</small></div></div>
+</div>
+
+<!-- Right: block diagram -->
+<svg class="abs" style="left:720px; top:170px;" width="1060" height="940" viewBox="0 0 1060 940"
+     font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+    <style>
+      .t  { font-size: 17px; fill: #222; text-anchor: middle; }
+      .s  { font-size: 14px; fill: #777; text-anchor: middle; }
+      .l  { font-size: 14px; fill: #333; }
+      .lg { font-size: 14px; fill: #2e7d32; font-weight: 700; }
+      .mt { font-size: 19px; font-weight: 700; }
+      .ln { stroke: #333; stroke-width: 2; fill: none; }
+      .gn { stroke: #2e7d32; stroke-width: 2.5; fill: none; stroke-dasharray: 8 5; }
+    </style>
+  </defs>
+
+  <!-- Navigation & Control module (PPBv2 colours) -->
+  <rect x="10" y="10" width="500" height="310" rx="14" fill="#e1d5e7" stroke="#9673a6" stroke-width="2"/>
+  <text x="28" y="38" class="mt" fill="#9673a6">Navigation &amp; Control</text>
+  <rect x="30" y="55" width="215" height="80" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+  <text x="137" y="88" class="t">Raspberry Pi 5</text><text x="137" y="112" class="s">ROS 2 Jazzy · waypoint nav</text>
+  <rect x="275" y="55" width="215" height="80" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+  <text x="382" y="88" class="t">Microcontroller</text><text x="382" y="112" class="s">Feather M4 CAN</text>
+  <rect x="30" y="215" width="215" height="80" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+  <text x="137" y="248" class="t">Dual GNSS receiver</text><text x="137" y="272" class="s">UM982 · RTK + heading</text>
+  <rect x="275" y="215" width="215" height="80" rx="8" fill="#f5f5f5" stroke="#999" stroke-width="1.5"/>
+  <text x="382" y="248" class="t">Robot base</text><text x="382" y="272" class="s">Farm-ng Amiga</text>
+  <path class="ln" d="M245,95 L273,95" marker-end="url(#a)"/><text x="259" y="85" class="s" style="fill:#333">v,ω</text>
+  <path class="ln" d="M382,135 L382,213" marker-end="url(#a)"/><text x="390" y="180" class="l">CAN</text>
+  <path class="ln" d="M137,215 L137,137" marker-end="url(#a)"/><text x="145" y="180" class="l">GNSS + yaw</text>
+
+  <!-- Data Acquisition module (PPBv2 colours) -->
+  <rect x="540" y="10" width="510" height="310" rx="14" fill="#ffe6cc" stroke="#d79b00" stroke-width="2"/>
+  <text x="558" y="38" class="mt" fill="#d79b00">Data Acquisition</text>
+  <rect x="560" y="55" width="225" height="80" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+  <text x="672" y="88" class="t">Jetson AGX Orin</text><text x="672" y="112" class="s">ROS 2 Humble · imaging, VIO</text>
+  <rect x="810" y="55" width="220" height="80" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+  <text x="920" y="88" class="t">Microcontroller</text><text x="920" y="112" class="s">Arduino UNO R4</text>
+  <rect x="560" y="215" width="225" height="80" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+  <text x="672" y="248" class="t">FLIR cameras</text><text x="672" y="272" class="s">stereo RGB · phenotyping</text>
+  <rect x="810" y="215" width="220" height="80" rx="8" fill="#f8cecc" stroke="#b85450" stroke-width="1.5"/>
+  <text x="920" y="248" class="t">Strobe lights</text><text x="920" y="272" class="s">PhenoStereo</text>
+  <path class="ln" d="M785,95 L808,95" marker-end="url(#a)"/>
+  <path class="ln" d="M920,135 L920,213" marker-end="url(#a)"/>
+  <path class="ln" d="M880,135 L760,213" marker-end="url(#a)"/><text x="828" y="190" class="l">trigger 2 Hz</text>
+  <path class="ln" d="M610,215 L610,137" marker-end="url(#a)"/><text x="618" y="180" class="l">images</text>
+
+  <!-- NEW: VIO sensing -->
+  <rect x="10" y="350" width="1040" height="580" rx="14" fill="#f1f8f1" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="10 6"/>
+  <text x="28" y="380" class="mt" fill="#2e7d32">VIO sensing: PPBv2_VIO hardware step ("not started")</text>
+
+  <!-- the node -->
+  <rect x="30" y="400" width="560" height="510" rx="12" fill="#fff" stroke="#2e7d32" stroke-width="4"/>
+  <text x="50" y="432" style="font-size:21px; font-weight:700; fill:#1b5e20">Motion-sensing node (this project)</text>
+  <rect x="50" y="450" width="180" height="80" rx="8" fill="#dae8fc" stroke="#6c8ebf" stroke-width="1.5"/>
+  <text x="140" y="483" class="t">ICM-42688-P IMU</text><text x="140" y="507" class="s">accel + gyro · 1 kHz</text>
+  <rect x="370" y="450" width="200" height="80" rx="8" fill="#d5e8d4" stroke="#82b366" stroke-width="1.5"/>
+  <text x="470" y="483" class="t">STM32F446</text><text x="470" y="507" class="s">Nucleo-F446RE</text>
+  <path class="ln" d="M230,490 L368,490" marker-end="url(#a)"/>
+  <text x="299" y="480" class="l" text-anchor="middle">SPI + DMA</text>
+  <text x="299" y="512" class="s">data-ready IRQ</text>
+
+  <!-- phases inside the node -->
+  <g font-size="15">
+    <rect x="50" y="552" width="520" height="80" rx="8" fill="#e8f5e9" stroke="#2e7d32"/>
+    <text x="66" y="580" style="font-weight:700; fill:#1b5e20">Phase 1 ✓ done in simulation</text>
+    <text x="66" y="606" fill="#333">bare-metal drivers; every sample via interrupt + DMA</text>
+    <rect x="50" y="640" width="520" height="80" rx="8" fill="#fff" stroke="#bbb"/>
+    <text x="66" y="668" style="font-weight:700; fill:#555">Phase 2: FreeRTOS</text>
+    <text x="66" y="694" fill="#333">tasks, Madgwick orientation, binary telemetry, SD-card log</text>
+    <rect x="50" y="728" width="520" height="80" rx="8" fill="#fff" stroke="#bbb"/>
+    <text x="66" y="756" style="font-weight:700; fill:#555">Phase 3: A/B bootloader</text>
+    <text x="66" y="782" fill="#333">update firmware on the robot over USB, automatic rollback</text>
+    <rect x="50" y="816" width="520" height="80" rx="8" fill="#fff" stroke="#bbb"/>
+    <text x="66" y="844" style="font-weight:700; fill:#555">Phase 4: tests</text>
+    <text x="66" y="870" fill="#333">unit tests, CI, hardware-in-the-loop with a Pico</text>
+  </g>
+
+  <!-- navigation camera (not chosen yet) -->
+  <rect x="650" y="400" width="370" height="90" rx="8" fill="#fff" stroke="#6c8ebf" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="835" y="436" class="t">Navigation stereo camera</text>
+  <text x="835" y="462" class="s">not chosen yet · ~30 Hz · hardware-triggered</text>
+  <path class="gn" d="M570,470 L648,445" marker-end="url(#g)"/>
+  <text x="602" y="428" class="lg">trigger</text>
+
+  <!-- the Jetson side -->
+  <rect x="650" y="560" width="370" height="350" rx="12" fill="#eef4fc" stroke="#6c8ebf" stroke-width="2"/>
+  <text x="668" y="590" style="font-size:17px; font-weight:700; fill:#36598f">on the Jetson AGX Orin (ROS 2 Humble)</text>
+  <rect x="670" y="610" width="330" height="66" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text x="835" y="638" class="t">IMU driver (to write)</text><text x="835" y="660" class="s">publishes /vio/imu</text>
+  <rect x="670" y="712" width="330" height="66" rx="8" fill="#fff" stroke="#6c8ebf" stroke-width="1.5"/>
+  <text x="835" y="740" class="t">OpenVINS stereo VIO</text><text x="835" y="762" class="s">PPBv2_VIO (exists) · /vio/odom</text>
+  <rect x="670" y="814" width="330" height="76" rx="8" fill="#fff" stroke="#6c8ebf" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="835" y="842" class="t">Fusion: VIO + wheels + RTK</text><text x="835" y="866" class="s">pose for the Pi 5 when RTK drops</text>
+  <path class="ln" d="M835,676 L835,710" marker-end="url(#a)"/>
+  <path class="ln" d="M835,778 L835,812" marker-end="url(#a)"/>
+
+  <!-- node -> Jetson: USB serial -->
+  <path class="gn" d="M570,510 L620,510 L620,643 L668,643" marker-end="url(#g)"/>
+  <text x="611" y="590" class="lg" text-anchor="middle" transform="rotate(-90 611 590)">USB serial</text>
+  <!-- camera images -> OpenVINS -->
+  <path class="ln" d="M1020,445 L1043,445 L1043,745 L1002,745" marker-end="url(#a)"/>
+  <text x="1028" y="600" class="l" text-anchor="middle" transform="rotate(90 1028 600)">stereo images</text>
+</svg>
+
+<!-- legend + credits -->
+<div class="abs foot" style="left:720px; top:1118px; width:1060px;">
+  <svg width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#333" stroke-width="2"/></svg> exists in PPBv2 today &nbsp;&nbsp;
+  <svg width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="8 5"/></svg> proposed / to build
+</div>
+<div class="abs foot" style="left:30px; top:1118px; width:680px;">
+  PPBv2 photo, modules and colours: github.com/YiyuanLinXX/PPBv2 (MIT License, © 2025 Yiyuan Lin). Requirements: PPBv2_VIO/README.md.
+</div>
+</body>
+</html>
