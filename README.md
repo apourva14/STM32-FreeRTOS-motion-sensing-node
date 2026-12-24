@@ -75,6 +75,19 @@ imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
 
 LD2 blinks at 1 Hz, and anything you type is echoed back.
 
+**See it running in the simulator** (`./run.sh demo`). The simulated board
+is tilted 30°, spun at 90°/s, then turned upside down, and the firmware's
+readings follow:
+
+![./run.sh demo: the firmware running in Renode while the simulated IMU is tilted, spun and flipped](docs/media/phase1-demo.gif)
+
+<sub>Real output of `./run.sh demo`, replayed at reading speed. Still image
+of the whole run: [docs/media/phase1-demo.png](docs/media/phase1-demo.png).</sub>
+
+**All 10 simulation tests passing** (`./run.sh test`):
+
+![./run.sh test: all 10 Renode tests pass](docs/media/phase1-tests.png)
+
 Each step of the guide is a commit with a tag, so you can read it one step at
 a time. [docs/phase1.md](docs/phase1.md) explains each step and what to look
 for.
