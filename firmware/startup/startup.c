@@ -265,6 +265,13 @@ void Reset_Handler(void)
     __DSB();
     __ISB();
 
+    /* Tell the CPU where the vector table is (VTOR = Vector Table Offset
+     * Register). At reset it reads it from address 0, which the chip maps
+     * to flash, so this changes nothing yet; but FreeRTOS checks VTOR to
+     * make sure its handlers are installed, and the Phase 3 bootloader will
+     * start the app from a different flash address. */
+    SCB->VTOR = (uint32_t)g_vector_table;
+
     /* 2. Copy initialised global variables (.data) from flash to RAM. */
     uint32_t *src = &_sidata;
     for (uint32_t *dst = &_sdata; dst < &_edata;) {

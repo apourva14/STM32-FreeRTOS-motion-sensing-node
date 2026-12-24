@@ -9,7 +9,7 @@
 #include "ringbuf.h"
 #include "stm32f4xx.h"
 
-#define UART_IRQ_PRIORITY 7u   /* lower number = more urgent; see main.c */
+#define UART_IRQ_PRIORITY 7u   /* lower number = more urgent; see docs/rtos_design.md */
 
 static ringbuf_t s_tx;   /* producer: main code       consumer: interrupt */
 static ringbuf_t s_rx;   /* producer: interrupt       consumer: main code */
@@ -93,6 +93,18 @@ void uart2_write(const void *data, size_t len)
          * interrupt clearing TXEIE, but harmlessly: the worst case is one
          * extra interrupt that finds the buffer empty and clears it again. */
         USART2->CR1 |= USART_CR1_TXEIE;
+    }
+}
+
+void uart2_write_polled(const char *s)
+{
+    USART2->CR1 &= ~USART_CR1_TXEIE;   /* the interrupt must not interfere */
+    for (; *s != '\0'; s++) {
+        while ((USART2->SR & USART_SR_TXE) == 0u) {
+        }
+        USART2->DR = (uint8_t)*s;
+    }
+    while ((USART2->SR & USART_SR_TC) == 0u) {   /* last byte fully sent */
     }
 }
 

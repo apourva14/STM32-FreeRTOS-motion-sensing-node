@@ -21,13 +21,21 @@ still missing to meet PPBv2's `/vio/imu` requirements, are in
 ## Demo
 
 The firmware running in the Renode simulator (`./run.sh demo`). The simulated
-board is tilted 30°, spun at 90°/s, then turned upside down, and the firmware's
-readings follow:
+board is tilted nose-up 30°, rolled 45° and turned 90°. Four FreeRTOS tasks
+read the IMU 1000 times a second, fuse it into an orientation 400 times a
+second, stream it as binary frames, and log every sample to a simulated SD
+card:
 
-![./run.sh demo: the firmware running in Renode while the simulated IMU is tilted, spun and flipped](docs/media/phase1-demo.gif)
+![./run.sh demo: the board is tilted, rolled and turned, and the reported orientation follows](docs/media/phase2-demo.gif)
+
+The same run, plotted (`host/telemetry_plot.py`):
+
+![Roll, pitch and yaw during the demo](docs/media/phase2-plot.png)
 
 <sub>Real output of `./run.sh demo`, replayed at reading speed. Still image
-of the whole run: [docs/media/phase1-demo.png](docs/media/phase1-demo.png).</sub>
+of the whole run: [docs/media/phase2-demo.png](docs/media/phase2-demo.png).
+The Phase 1 demo (text output, before FreeRTOS):
+[docs/media/phase1-demo.gif](docs/media/phase1-demo.gif).</sub>
 
 ## Try it
 
@@ -39,8 +47,10 @@ of the whole run: [docs/media/phase1-demo.png](docs/media/phase1-demo.png).</sub
 ```sh
 ./run.sh setup    # once: makes a Docker image with all the tools
 ./run.sh demo     # build, then watch a guided simulation
-./run.sh test     # build, then run the 10 automated tests
-./run.sh sim      # build, then try the simulator yourself
+./run.sh test     # build, then run the 13 automated tests
+./run.sh sim      # build, then try the simulator yourself ...
+./run.sh plot     # ... with a live roll/pitch/yaw plot (second terminal)
+./run.sh sdlogs   # copy the log files off the simulated SD card (+ CSV)
 ```
 
 ## Hardware (about $60-80)
@@ -64,11 +74,15 @@ out of the box, so this repository adds them:
 
 - **Nucleo-F446RE**: Renode has no F446 board, but its generic STM32F4
   description has the same peripherals at the same addresses for everything
-  Phase 1 uses. [renode/nucleo_f446re.repl](renode/nucleo_f446re.repl) adds
+  used so far. [renode/nucleo_f446re.repl](renode/nucleo_f446re.repl) adds
   the board's LED and wiring on top of it.
 - **ICM-42688-P**: [renode/models/ICM42688P.cs](renode/models/ICM42688P.cs)
   is a small model of the IMU (registers, SPI, data-ready interrupt). Renode
   compiles it when the simulation starts.
+- **microSD card**: Renode's own SD card model, in SPI mode on SPI2, backed
+  by a FAT32 disk image file (`build/sd.img`). One quirk of that model
+  forces the simulated card to be 1 GiB: see
+  [docs/phase2.md](docs/phase2.md#step-5-sd-card-logging).
 
 ## Progress
 
@@ -79,7 +93,7 @@ The work follows the step-by-step guide in phases. Each phase ends with a
 |---|---|---|
 | 0 | Hardware list, tools, repository, pin plan | done |
 | 1 | Bare-metal bring-up, no HAL: startup code, clocks, UART, SPI IMU, EXTI + DMA | done in simulation; hardware checks to do |
-| 2 | FreeRTOS tasks, Madgwick fusion, binary telemetry, SD-card logging | – |
+| 2 | FreeRTOS tasks, Madgwick fusion, binary telemetry, SD-card logging | done in simulation; hardware checks and timing measurements to do |
 | 3 | A/B bootloader with CRC checks, UART updates and rollback | – |
 | 4 | Unit tests, GitHub Actions CI, hardware-in-the-loop tests with a Pico | – |
 | 5 | (optional) TinyML on the node | – |
@@ -88,27 +102,38 @@ The work follows the step-by-step guide in phases. Each phase ends with a
 Any timing number (jitter, latency, CPU load) is only real when measured on
 the board with a logic analyzer or scope.
 
-## Phase 1: what the firmware does now
+## What the firmware does now (Phase 2)
 
-On power-up it switches to 84 MHz, prints a banner on the ST-LINK serial
-port (115200 baud), finds the IMU over SPI, and then reads all 1000
-samples per second using the IMU's data-ready interrupt and DMA. Once per
-second it prints:
+On power-up it switches to 84 MHz, prints three lines of text on the
+ST-LINK serial port (115200 baud), and starts FreeRTOS with four tasks
+([docs/rtos_design.md](docs/rtos_design.md) explains the priorities):
+
+| Task | Priority | Job |
+|---|---|---|
+| sensor | 5 | woken by the IMU's DMA interrupt, 1000 times/s: convert, queue, log |
+| fusion | 4 | every 2.5 ms: Madgwick filter, gyro + accelerometer → orientation quaternion |
+| telemetry | 3 | every 10 ms: binary frames (COBS + CRC-16) to the Mac; health report once a second |
+| logger | 2 | 512-byte blocks to `LOGnnnnn.BIN` on the microSD card (FatFS), `f_sync()` every second |
+
+On the Mac, `host/telemetry.py` decodes the frames, `host/telemetry_plot.py`
+plots roll, pitch and yaw live, and `host/log2csv.py` turns the SD card
+logs into CSV files. The frame format: [docs/telemetry.md](docs/telemetry.md).
 
 ```
-stream: 1000 samples/s, 0 missed, 0 errors
-imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
+    13.06 s  STATUS  imu 1000/s  fusion 400/s  cpu 2.6%  latency 4/4/4 us  sensor period 1000/1000/1000 us  ...  sd ok 406 blocks  drops q0 log0
 ```
 
-LD2 blinks at 1 Hz, and anything you type is echoed back.
+The timing numbers in that line are measured by the firmware itself, but in
+the simulator they only show that the measuring works. Real values come
+from the board ([docs/measurements.md](docs/measurements.md)).
 
-**All 10 simulation tests passing** (`./run.sh test`):
+**All 13 simulation tests passing** (`./run.sh test`):
 
-![./run.sh test: all 10 Renode tests pass](docs/media/phase1-tests.png)
+![./run.sh test: all 13 Renode tests pass](docs/media/phase2-tests.png)
 
-Each step of the guide is a commit with a tag, so you can read it one step at
-a time. [docs/phase1.md](docs/phase1.md) explains each step and what to look
-for.
+Walkthroughs: [docs/phase1.md](docs/phase1.md) (bare-metal drivers, one
+git tag per step) and [docs/phase2.md](docs/phase2.md) (FreeRTOS, fusion,
+telemetry, SD card).
 
 | Tag | Step |
 |---|---|
@@ -117,6 +142,7 @@ for.
 | `phase1-step3` | interrupt-driven UART, ring buffers, `printf` |
 | `phase1-step4` | SPI driver, ICM-42688-P, polling |
 | `phase1-step5` | data-ready interrupt (EXTI) + DMA |
+| `phase2` | FreeRTOS tasks, Madgwick, binary telemetry, SD logging |
 
 ## Build, simulate, test
 
@@ -133,25 +159,39 @@ cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-gcc.cmake
 cmake --build build          # -> build/app.elf, build/app.bin, build/app.map
 ```
 
-**Run it in Renode** (a window shows the UART output):
+**Make the simulated SD card** (once; `mkfs.fat` comes with `dosfstools`:
+`apt install dosfstools` on Linux, `brew install dosfstools` on a Mac):
 
 ```sh
-renode renode/nucleo_f446re.resc     # or renode/demo.resc for the guided demo
+python3 -c "open('build/sd.img', 'wb').truncate(1 << 30)"    # an empty 1 GiB file
+mkfs.fat -F 32 -n MOTIONNODE build/sd.img
+```
+
+**Run it in Renode.** The board's USART2 goes to TCP port 3456:
+
+```sh
+renode renode/nucleo_f446re.resc
 # in the Renode Monitor window:
 start
-# "tilt" the simulated IMU and watch the printed values change:
-sysbus.spi1.imu AccelerationX 0.5
+# in another terminal: watch it
+python3 host/telemetry_plot.py tcp://localhost:3456
+# back in the Monitor: spin the simulated IMU and watch yaw change
 sysbus.spi1.imu AngularRateZ 90
 ```
+
+The guided demo is a Python program that writes and runs a Renode script:
+`python3 renode/demo.py` (needs `renode`, `mtools` and `dosfstools` on the
+PATH, which is why `./run.sh demo` runs it in Docker).
 
 On macOS the `renode` command is inside the app bundle, so use
 `/Applications/Renode.app/Contents/MacOS/renode` if it is not on your PATH.
 Start it from the repository root: the script's paths are relative to it.
 
-**Run the automated tests** (10 tests: LED, clock, UART, IMU, DMA rate):
+**Run the automated tests** (13 tests: LED, clock, IMU, tasks, fusion,
+telemetry, SD card):
 
 ```sh
-renode-test renode/phase1.robot
+renode-test renode/phase1.robot renode/phase2.robot
 ```
 
 `renode-test` needs Renode's Python test requirements installed, which is
@@ -163,13 +203,14 @@ between Docker and a native build, delete it first (`./run.sh clean`).
 **Flash the real board** (Nucleo connected by USB, `brew install stlink`):
 
 ```sh
-./run.sh flash                        # = st-flash --reset write build/app.bin 0x08000000
-screen /dev/tty.usbmodem* 115200      # quit: Ctrl-A then K
+./run.sh flash                                        # = st-flash --reset write build/app.bin 0x08000000
+python3 host/telemetry_plot.py /dev/tty.usbmodem*     # live plot
+python3 host/telemetry.py /dev/tty.usbmodem* --measure 60   # Phase 2 step 6 numbers
 ```
 
 Then work through "Still to do on the real board" in
-[docs/phase1.md](docs/phase1.md) and fill in
-[docs/measurements.md](docs/measurements.md).
+[docs/phase1.md](docs/phase1.md) and [docs/phase2.md](docs/phase2.md), and
+fill in [docs/measurements.md](docs/measurements.md).
 
 ## Repository layout
 
@@ -177,19 +218,23 @@ Then work through "Still to do on the real board" in
 firmware/
   cmsis/        ST + Arm register headers (names for registers; no driver code)
   startup/      startup.c (vector table, reset handler), linker script
-  drivers/      register-level drivers: clock, gpio, uart, spi, dma, exti, IMU
-  lib/          pure C with no hardware access (ring buffer), unit-testable
-  app/          main.c
+  drivers/      register-level drivers: clock, gpio, timebase (TIM2), uart,
+                spi, dma, exti, IMU, SD card (+ the FatFS glue, sd_diskio.c)
+  lib/          pure C, no hardware access: ring buffer, COBS, CRC-16,
+                Madgwick filter, telemetry frames, timing statistics
+  app/          main.c, the four tasks, FreeRTOSConfig.h
+  third_party/  FreeRTOS kernel V11.1.0 and FatFS R0.15a, unmodified
+host/           Mac-side Python: telemetry decoder, live plot, log -> CSV
 cmake/          CMake toolchain file for arm-none-eabi-gcc
-renode/         Renode platform, start script, IMU model, Robot Framework tests
+renode/         platform, start script, IMU model, guided demo, tests
 docker/         container with the toolchain + Renode (used by run.sh)
-docs/           getting started, glossary, Phase 1 walkthrough, PPBv2 fit,
-                pin plan, clock tree, measurements
-run.sh          one command per task: setup, build, test, demo, sim, flash
+docs/           getting started, glossary, phase walkthroughs, RTOS design,
+                telemetry format, PPBv2 fit, pin plan, clocks, measurements
+run.sh          one command per task: setup, build, test, demo, sim, plot, ...
 ```
 
-Folders for later phases (`firmware/boot/`, `firmware/third_party/`, `host/`,
-`test/`, `hil/`, `.github/workflows/`) are added when those phases start.
+Folders for later phases (`firmware/boot/`, `test/`, `hil/`,
+`.github/workflows/`) are added when those phases start.
 
 ## Tools (macOS)
 
@@ -197,7 +242,8 @@ Folders for later phases (`firmware/boot/`, `firmware/third_party/`, `host/`,
 brew install --cask gcc-arm-embedded        # arm-none-eabi-gcc
 brew install cmake ninja stlink open-ocd    # build + flash/debug
 brew install --cask pulseview               # logic-analyzer software
-python3 -m pip install --user pyserial
+python3 -m pip install --user pyserial matplotlib   # host/ tools
+brew install dosfstools mtools              # simulated SD card (only without Docker)
 arm-none-eabi-gcc --version && st-info --version
 ```
 
@@ -212,8 +258,11 @@ CMake and Renode in one container.
 `firmware/cmsis/` contains unmodified headers from ST
 ([cmsis_device_f4](https://github.com/STMicroelectronics/cmsis_device_f4) v2.6.10)
 and Arm ([CMSIS_5](https://github.com/ARM-software/CMSIS_5) 5.9.0), both under
-the Apache License 2.0 (licence files in that folder). No licence has been
-chosen yet for the rest of the project.
+the Apache License 2.0 (licence files in that folder). `firmware/third_party/`
+contains the FreeRTOS kernel (MIT License) and FatFS (ChaN's BSD-style
+licence), unmodified apart from FatFS's configuration file; versions and
+licences in [firmware/third_party/README.md](firmware/third_party/README.md).
+No licence has been chosen yet for the rest of the project.
 
 The PPBv2 robot photo in `docs/media/ppbv2/` and the PPBv2 module layout in
 `docs/media/ppbv2-fit.png` come from the

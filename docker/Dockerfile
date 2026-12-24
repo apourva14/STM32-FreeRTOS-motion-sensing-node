@@ -17,7 +17,7 @@ ARG RENODE_VERSION=1.16.1
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         gcc-arm-none-eabi libnewlib-arm-none-eabi cmake ninja-build make git \
-        python3 python3-venv python3-dev gcc libc6-dev libicu74 ca-certificates curl \
+        python3 python3-venv python3-dev gcc libc6-dev libicu74 ca-certificates curl dosfstools mtools \
     && rm -rf /var/lib/apt/lists/*
 
 RUN case "$TARGETARCH" in \

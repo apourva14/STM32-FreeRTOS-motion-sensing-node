@@ -103,15 +103,66 @@ Grouped by topic; skim it once, then come back when a word is new.
 | **Ring buffer** | A fixed-size queue that wraps around at the end. Good for passing bytes from an interrupt to `main`. |
 | **Double buffer** | Two buffers: hardware fills one while the program reads the other, and then they swap. You never read a half-written one. |
 
+## FreeRTOS
+
+| Word | Meaning |
+|---|---|
+| **RTOS** | Real-time operating system: a small piece of code that runs several tasks and switches between them, so each meets its deadline. Ours is FreeRTOS. "Real-time" means *on time*, not *fast*. |
+| **Task** | One job of the firmware, written as an endless loop that waits, works, and waits again. Each task has its own stack. Ours: sensor, fusion, telemetry, logger, blink. |
+| **Scheduler** | The part of FreeRTOS that decides which task runs: always the highest-priority task that is ready. Started by `vTaskStartScheduler()`. |
+| **Priority** | How important a task is (0 = least). A higher-priority task that becomes ready takes the CPU from a lower one at once: **preemption**. |
+| **Blocked / ready** | A task that waits (for time, a queue, a notification) is blocked and uses no CPU. When what it waits for happens, it becomes ready. |
+| **Idle task** | FreeRTOS's own task at priority 0. It runs when no other task can; its share of the time is the free CPU time. |
+| **Tick** | FreeRTOS's clock interrupt (SysTick), 2000 times a second here. Delays are counted in ticks. |
+| **`xTaskDelayUntil`** | "Wake me N ticks after my last wake-up": a fixed period, unlike `vTaskDelay` ("N ticks from now"), which drifts. |
+| **Queue** | A FIFO that copies items from one task (or interrupt) to another, safely. Used for samples, log blocks and text messages. |
+| **Task notification** | The lightest way to wake one particular task, e.g. from an interrupt (`vTaskNotifyGiveFromISR`). Counts, so you can tell if several arrived. |
+| **FromISR** | FreeRTOS functions with this ending are the ones an interrupt may call. The others may block, which an interrupt must never do. |
+| **Mutex** | A lock: only one task at a time may hold it, the others wait. Protects something two tasks must not use at once (here: `vsnprintf`). |
+| **Critical section** | A few lines during which task switches and most interrupts are held off (`taskENTER_CRITICAL`), so a multi-word copy cannot be interrupted half-way. Keep them very short. |
+| **Heap** | Memory that FreeRTOS hands out when a task or queue is created (`heap_4.c`, 32 KB). |
+| **Stack overflow** | A task using more stack than it was given, overwriting other memory. FreeRTOS checks for it at each task switch. |
+| **High-water mark** | The least free stack a task has ever had. Near 0 = stack too small. |
+| **Assert** | A check that stops the program with a message if something "impossible" happens (`configASSERT`). |
+| **CPU load** | The share of time the CPU is busy (not in the idle task). |
+| **Rate-monotonic** | The rule "shorter period → higher priority", used to choose ours ([rtos_design.md](rtos_design.md)). |
+
+## Orientation and telemetry
+
+| Word | Meaning |
+|---|---|
+| **Sensor fusion** | Combining sensors that are each wrong in a different way (gyro drifts, accelerometer is noisy) into one better estimate. |
+| **Madgwick filter** | The fusion algorithm used here: follow the gyro, nudge towards gravity. `beta` sets the size of the nudge. |
+| **Quaternion** | Four numbers (q0..q3) that describe any 3D rotation. No "gimbal lock" at ±90° pitch, unlike three angles. |
+| **Roll / pitch / yaw** | Rotation about X (tilt sideways), Y (nose up/down) and Z (turning flat). Easy to read; computed from the quaternion on the Mac. |
+| **Drift** | A slow error that grows over time: yaw drifts because only the gyro measures it. |
+| **Frame** | One message in the binary telemetry: type, sequence number, time, payload, CRC ([telemetry.md](telemetry.md)). |
+| **COBS** | Consistent Overhead Byte Stuffing: rewrites a frame so it has no 0x00 bytes, so 0x00 can mark frame ends. |
+| **CRC** | Cyclic redundancy check: a 16-bit checksum. If one byte is damaged, the CRC no longer matches and the frame is thrown away. |
+| **Sequence number** | A counter in every frame. A gap means frames were lost. |
+| **Little-endian** | Multi-byte numbers sent low byte first, which is how the Cortex-M stores them. |
+
+## SD card and files
+
+| Word | Meaning |
+|---|---|
+| **SPI mode (SD)** | SD cards can talk SD's own 4-bit bus or plain SPI. SPI is slower but simple, and needs only 4 wires. |
+| **Block / sector** | The unit an SD card reads and writes: 512 bytes. |
+| **SDHC / standard capacity** | Cards over 2 GB (SDHC) are addressed by block number. Older, smaller ones are addressed by byte offset. `CMD58` tells which. |
+| **FAT32** | The file system on almost every SD card. Mac, Windows and Linux all read it. |
+| **FatFS** | A free FAT library for microcontrollers, by ChaN. It calls our `disk_read` / `disk_write`. |
+| **`f_sync`** | FatFS: write all bookkeeping to the card now, so the file survives a power cut. |
+| **Disk image** | A file that holds the contents of a whole disk. The simulator's SD card is one (`build/sd.img`). |
+
 ## Simulation and testing
 
 | Word | Meaning |
 |---|---|
 | **Renode** | A free simulator that pretends to be the microcontroller (and the IMU), and runs the real `app.elf`. |
 | **.repl file** | Renode "platform": which chip, and what is wired to which pin. See `renode/nucleo_f446re.repl`. |
-| **.resc file** | Renode script: commands to run, e.g. load the board and the firmware. See `renode/nucleo_f446re.resc` and `renode/demo.resc`. |
+| **.resc file** | Renode script: commands to run, e.g. load the board and the firmware. See `renode/nucleo_f446re.resc` (the guided demo, `renode/demo.py`, writes one for you). |
 | **Model** | Code that imitates a piece of hardware in the simulator. `renode/models/ICM42688P.cs` imitates the IMU. |
-| **Robot Framework** | The test tool. `renode/phase1.robot` contains the tests in near-English keywords. |
+| **Robot Framework** | The test tool. `renode/phase1.robot` and `renode/phase2.robot` contain the tests in near-English keywords. |
 | **Docker / image / container** | Docker runs a ready-made Linux "box" (an image) on your Mac. Running one is a container. Ours holds all the tools, so you don't install them yourself. |
 
 ## Measuring real hardware

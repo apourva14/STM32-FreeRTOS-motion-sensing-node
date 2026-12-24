@@ -20,6 +20,12 @@
  *   PC8 toggles at the start of the EXTI handler
  *   PC9 toggles when the DMA transfer has completed
  *
+ * Phase 2: when a sample is complete, the DMA interrupt calls a function you
+ * give to imu_stream_start() (the "callback"). The firmware uses it to wake
+ * the FreeRTOS sensor task. This driver itself knows nothing about FreeRTOS.
+ * Each sample also gets a time stamp (microseconds, drivers/timebase.h),
+ * taken at the moment the data-ready edge arrived.
+ *
  * Call icm42688_init() first. Once streaming has started, do NOT use the
  * polled icm42688_read_reg()/read_sample() any more: the DMA owns SPI1.
  */
@@ -31,11 +37,16 @@
 
 #include "icm42688.h"
 
-void imu_stream_start(void);
+/* Called from the DMA "transfer complete" interrupt, so it must be short
+ * and may only use interrupt-safe functions (in FreeRTOS: ...FromISR). */
+typedef void (*imu_stream_callback_t)(void);
 
-/* Copy the newest complete sample (the 14 raw data bytes). Returns false
- * until the first sample has arrived. */
-bool imu_stream_latest(uint8_t raw[ICM_DATA_LEN]);
+/* Start streaming. callback may be NULL. */
+void imu_stream_start(imu_stream_callback_t callback);
+
+/* Copy the newest complete sample (the 14 raw data bytes) and its time
+ * stamp (t_us may be NULL). Returns false until the first sample arrived. */
+bool imu_stream_latest(uint8_t raw[ICM_DATA_LEN], uint32_t *t_us);
 
 /* Counters, for checking the stream is healthy. */
 uint32_t imu_stream_samples(void);  /* completed transfers                    */

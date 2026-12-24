@@ -4,6 +4,13 @@
 > have seen the firmware run. Look up unfamiliar words in the
 > [glossary](glossary.md).
 
+> **Reading this on `main`?** Phase 2 changed a few things described here:
+> FreeRTOS now owns SysTick (so `systick.c` is gone; TIM2 counts time,
+> [timebase.c](../firmware/drivers/timebase.c)), `main.c` creates tasks
+> instead of looping, and the output is binary telemetry instead of text.
+> To see the code exactly as described on this page, check out the tag
+> (below). [phase2.md](phase2.md) describes what changed.
+
 This page explains what each Phase 1 step adds and why, in the order the
 code was written. Every step has a git tag, so you can check out one step at
 a time and read only what changed:
@@ -58,7 +65,8 @@ usually means a typo.
 ## Step 2: clock tree and SysTick (`phase1-step2`)
 
 **Files:** [clock.c](../firmware/drivers/clock.c),
-[systick.c](../firmware/drivers/systick.c), [docs/clocks.md](clocks.md).
+`systick.c` (at the `phase1-step5` tag: `git show phase1-step5:firmware/drivers/systick.c`),
+[docs/clocks.md](clocks.md).
 
 After reset the chip runs from the internal 16 MHz oscillator (HSI). Step 2
 starts the PLL (a frequency multiplier) and switches the CPU to 84 MHz.

@@ -5,7 +5,7 @@
 
 #include "gpio.h"
 #include "spi.h"
-#include "systick.h"
+#include "timebase.h"
 
 #define CS_PORT GPIOB
 #define CS_PIN  6u
@@ -62,7 +62,7 @@ icm42688_status_t icm42688_init(uint8_t *who_am_i)
     gpio_init_output(CS_PORT, CS_PIN, true);
     spi1_init();
 
-    delay_ms(10);   /* the chip needs a moment after power-up */
+    timebase_delay_ms(10);   /* the chip needs a moment after power-up */
 
     /* The chip can talk I2C or SPI; it switches to SPI on the first SPI
      * transaction. So the very first read may be garbage: read twice. */
@@ -79,7 +79,7 @@ icm42688_status_t icm42688_init(uint8_t *who_am_i)
      * INT_STATUS afterwards clears its RESET_DONE flag. */
     icm42688_write_reg(ICM_REG_BANK_SEL, 0);
     icm42688_write_reg(ICM_REG_DEVICE_CONFIG, DEVICE_CONFIG_SOFT_RESET);
-    delay_ms(2);
+    timebase_delay_ms(2);
     (void)icm42688_read_reg(ICM_REG_INT_STATUS);
 
     /* INT1 pin: push-pull, active high, a short pulse per event. */
@@ -107,7 +107,7 @@ icm42688_status_t icm42688_init(uint8_t *who_am_i)
      * start, and the datasheet asks for no register writes for 200 us after
      * changing PWR_MGMT0. */
     icm42688_write_reg(ICM_REG_PWR_MGMT0, PWR_MGMT0_ACCEL_GYRO_LN);
-    delay_ms(50);
+    timebase_delay_ms(50);
 
     /* Check the chip is still answering after all that. */
     id = icm42688_read_reg(ICM_REG_WHO_AM_I);

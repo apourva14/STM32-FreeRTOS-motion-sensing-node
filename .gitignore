@@ -24,3 +24,6 @@ logs/
 
 # Your own scratch notes stay local unless you want to share them
 scratch/
+
+# Python
+__pycache__/

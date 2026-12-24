@@ -5,8 +5,13 @@ How to update them (macOS: it uses the Menlo font; needs: pip install pillow):
 
     ./run.sh demo > /tmp/demo.txt
     ./run.sh test > /tmp/test.txt
-    python3 docs/media/render_terminal.py /tmp/demo.txt "./run.sh demo" docs/media/phase1-demo --gif
-    python3 docs/media/render_terminal.py /tmp/test.txt "./run.sh test" docs/media/phase1-tests
+    python3 docs/media/render_terminal.py /tmp/demo.txt "./run.sh demo" docs/media/phase2-demo --gif
+    python3 docs/media/render_terminal.py /tmp/test.txt "./run.sh test" docs/media/phase2-tests
+
+(The phase1-* images were made the same way from the phase1-step5 firmware.)
+The plot, docs/media/phase2-plot.png, comes from the same demo run:
+
+    python3 host/telemetry_plot.py build/uart.bin --save docs/media/phase2-plot.png
 
 The text is the real captured output. Only the pace of the animation is
 chosen here (captions stay up long enough to read).
@@ -124,7 +129,9 @@ def main():
         if line.startswith(">>"):
             ms = 2600   # time to read the caption
         elif "imu: acc" in line:
-            ms = 1300   # one report per (simulated) second
+            ms = 1300   # one report per (simulated) second (Phase 1)
+        elif " roll " in line:
+            ms = 650    # two orientation lines per second (Phase 2)
         elif line.strip() == "":
             ms = 150
         else:

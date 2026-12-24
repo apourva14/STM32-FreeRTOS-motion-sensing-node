@@ -8,7 +8,7 @@ which is the easiest way to find a pin.
 | Function | MCU pin | Arduino label | Mode | Note |
 |---|---|---|---|---|
 | LED LD2 (green) | PA5 | D13 | GPIO output | On-board LED |
-| User button B1 | PC13 | – | GPIO input | On-board, pressed = low (not used in Phase 1) |
+| User button B1 | PC13 | – | GPIO input | On-board, pressed = low (not used yet) |
 | USART2 TX | PA2 | (D1) | AF7 | Wired to the ST-LINK USB serial port; not on the Arduino header by default |
 | USART2 RX | PA3 | (D0) | AF7 | Same |
 | IMU SPI1 SCK | PB3 | D3 | AF5 | PB3 is also the ST-LINK SWO pin; fine as long as you don't use SWO tracing |
@@ -16,8 +16,9 @@ which is the easiest way to find a pin.
 | IMU SPI1 MOSI | PB5 | D4 | AF5 | Connect to the breakout's SDI/SDA |
 | IMU chip select | PB6 | D10 | GPIO output | Driven by firmware: low = selected |
 | IMU INT1 (data ready) | PC7 | D9 | GPIO input, EXTI line 7 | Rising edge = new sample |
-| SD SPI2 SCK / MISO / MOSI | PB13 / PB14 / PB15 | – (morpho CN10) | AF5 | Phase 2 |
+| SD SPI2 SCK / MISO / MOSI | PB13 / PB14 / PB15 | – (morpho CN10) | AF5 | Phase 2, SPI mode 0 |
 | SD chip select | PB12 | – (morpho CN10) | GPIO output | Phase 2 |
+| Microsecond timer | TIM2 | – | internal | Phase 2: time stamps, delays, CPU statistics (no pin) |
 | Timing debug pin 1 | PC8 | – (morpho CN10) | GPIO output | Toggles on each data-ready interrupt |
 | Timing debug pin 2 | PC9 | – (morpho CN10) | GPIO output | Toggles on each DMA transfer-complete |
 
@@ -38,6 +39,27 @@ Breakouts label their pins differently; match by function:
 | INT1 / INT | PC7 (D9) |
 
 Keep the wires short (under ~15 cm) while you run SPI faster than a few MHz.
+
+## Wiring the microSD breakout
+
+SPI2's pins are not on the Arduino header. They are on the long **morpho**
+header CN10, the outer double row on the right side of the board (labels
+printed on the board; the Nucleo user manual UM1724 has the full map).
+
+| Breakout pin | Nucleo | Note |
+|---|---|---|
+| 3V3 (or VCC) | 3V3 | If the breakout has a 5 V regulator and level shifter, it may want 5V instead: check its page. |
+| GND | GND | |
+| CLK / SCK | PB13 (CN10-30) | |
+| DO / MISO | PB14 (CN10-28) | The firmware turns on the internal pull-up: a card leaves this pin floating until it is selected. |
+| DI / MOSI | PB15 (CN10-26) | |
+| CS | PB12 (CN10-16) | |
+| CD (card detect) | not connected | |
+
+Use a card of 4–32 GB (SDHC), formatted FAT32. On the Mac: Disk Utility, Erase,
+format "MS-DOS (FAT)", scheme "Master Boot Record". Cards bigger than 32 GB
+come formatted exFAT, which FatFS supports but this project switches off
+(`FF_FS_EXFAT 0`).
 
 ## Logic-analyzer channels (suggested)
 

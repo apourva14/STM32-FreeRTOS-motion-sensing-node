@@ -1,4 +1,7 @@
-# Measurements (Phase 1)
+# Measurements
+
+Phase 1 (interrupts, SPI, DMA) is first. [Phase 2](#phase-2-step-6-task-timing-and-cpu-load)
+(task timing and CPU load) is further down.
 
 Renode shows that the logic is right. It cannot show timing: it does not run
 the CPU cycle by cycle, and in simulation an SPI transfer takes zero time.
@@ -25,7 +28,7 @@ where you learn the most.
   PC9 toggles when the DMA transfer has finished
   ([imu_stream.c](../firmware/drivers/imu_stream.c)).
 
-## What to measure
+## Phase 1: what to measure
 
 | # | What | How (on the analyzer) | Expected | Measured |
 |---|---|---|---|---|
@@ -53,6 +56,59 @@ where you learn the most.
 - What happens to #13 if you change the SPI divider to /256
   (`SPI_CR1_BR` in [spi.c](../firmware/drivers/spi.c))? Work it out first,
   then measure.
+
+## Phase 2, step 6: task timing and CPU load
+
+The guide asks for min / mean / max period of the sensor and fusion tasks
+over 60 s, the worst-case jitter, and the CPU load from FreeRTOS's run-time
+statistics. The firmware measures all of these itself with TIM2 (1 µs
+resolution; [rtos_design.md](rtos_design.md#timing-choices)) and sends them
+once a second in the STATUS frame ([telemetry.md](telemetry.md)). To get
+60-second numbers:
+
+```sh
+./run.sh flash
+python3 host/telemetry.py /dev/tty.usbmodem* --measure 60
+```
+
+It skips the first second (start-up), then combines 60 STATUS frames: the
+smallest minimum, the mean of the means, the largest maximum. **Jitter** here
+is the largest distance from the ideal period (1000 or 2500 µs) in either
+direction.
+
+Firmware: the `phase2` tag. Board lying still on the table, SD card in,
+`telemetry.py` connected (the UART is always sending anyway).
+
+| # | What | Expected (worked out) | Simulator (logic only, not timing) | Measured on the board |
+|---|---|---|---|---|
+| 1 | sensor_task period, min / mean / max | 1000 µs mean. Min and max within a few µs, set by the IMU's own clock and by latency jitter (#3). | 998 / 1000.0 / 1002 µs | |
+| 2 | sensor_task worst-case jitter | a few µs | 2 µs | |
+| 3 | latency, data-ready edge → sensor_task running | ~50–60 µs. The time stamp is taken at the edge (EXTI handler), but the task is woken only when the DMA transfer is done, so this includes the whole SPI transfer (~46 µs, Phase 1 row 9), plus the DMA interrupt and the task switch (a few µs). | 4 / 4 / 6 µs | |
+| 4 | fusion_task period, min / mean / max | 2500 µs mean. ± one sensor_task run, because fusion (prio 4) waits while the sensor task (prio 5) runs. | 2499 / 2499.0 / 2501 µs | |
+| 5 | fusion_task worst-case jitter | tens of µs at most | 1 µs | |
+| 6 | CPU load, mean / max | ~5–10 %: 1000 sensor runs/s × a few µs, 400 Madgwick steps/s × ~10–20 µs, 100 frames/s, SD writes, 2000 ticks/s | 2.6 % / 2.6 % | |
+| 7 | Counters after 60 s: missed, overruns, queue drops, log drops, SD errors | all 0 | all 0 | |
+| 8 | Stack never used (sensor, fusion, telemetry, logger) | > 256 bytes each | 1416, 1116, 1356, 2496 bytes | |
+| 9 | Free heap, lowest ever | > 0 | 20 920 bytes | |
+
+The "Simulator" column is only there to show the measuring code works. Renode
+runs each instruction in no fixed time and an SPI transfer in zero time, so
+latency and CPU load come out far too small. Rows 7–9 do not depend on
+timing and should match closely on the board.
+
+**Cross-check with the logic analyzer:** PC8 toggles at every data-ready
+interrupt, PC9 at every DMA completion (Phase 1 table, rows 7 and 11). The
+firmware's own latency number (#3) should be close to "CH4 rising → CH6
+edge" plus a few µs for the task switch.
+
+### Questions to answer from the numbers
+
+- Is the latency (#3) mostly the SPI transfer? What would SPI at
+  10.5 MHz (divider /8) do to it?
+- What does an SD card write do to the CPU load? Compare a run with the
+  card in and one without.
+- Does `fusion_task` jitter (#5) get worse while the SD card is being
+  written? It should not: the logger has a lower priority. If it does, why?
 
 ## Notes
 

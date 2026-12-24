@@ -30,6 +30,11 @@ void uart2_write(const void *data, size_t len);
 /* Take one received byte. Returns false if nothing has arrived. */
 bool uart2_read_byte(uint8_t *b);
 
+/* Send without the buffer and without interrupts: waits for each byte to go
+ * out. Slow, but it works with interrupts switched off, which is what the
+ * fatal-error handlers (app/rtos_hooks.c) need. */
+void uart2_write_polled(const char *s);
+
 /* Received bytes that were lost because the RX buffer was full, or because
  * the hardware received a new byte before the last one was read (overrun). */
 uint32_t uart2_rx_dropped(void);

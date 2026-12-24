@@ -8,6 +8,7 @@
 #include "dma.h"
 #include "exti.h"
 #include "gpio.h"
+#include "timebase.h"
 #include "stm32f4xx.h"
 
 /* INT1 from the IMU */
@@ -26,7 +27,10 @@
 
 /* Interrupt priorities: lower number = more urgent. The DMA-complete handler
  * is the most urgent because CS stays low until it runs. Both are more
- * urgent than the UART (7) and SysTick (15). */
+ * urgent than the UART (7) and FreeRTOS's own tick and task switch (15).
+ * The DMA handler calls FreeRTOS (through the callback), so it must not be
+ * more urgent than configMAX_SYSCALL_INTERRUPT_PRIORITY (5): see
+ * app/FreeRTOSConfig.h and docs/rtos_design.md. */
 #define PRIO_DMA  5u
 #define PRIO_EXTI 6u
 
@@ -41,14 +45,19 @@ static uint8_t s_tx[XFER_LEN] = { ICM_REG_TEMP_DATA1 | ICM_SPI_READ };
 static uint8_t s_rx[2][XFER_LEN];
 static volatile uint8_t s_fill;          /* buffer the DMA is filling   */
 static volatile int8_t s_latest = -1;    /* last complete one; -1: none */
+static uint32_t s_t_us[2];               /* time stamp of each buffer   */
+static volatile uint32_t s_t_edge;       /* time of the data-ready edge */
+static imu_stream_callback_t s_callback;
 static volatile bool s_busy;             /* a transfer is in progress   */
 
 static volatile uint32_t s_samples;
 static volatile uint32_t s_missed;
 static volatile uint32_t s_errors;
 
-void imu_stream_start(void)
+void imu_stream_start(imu_stream_callback_t callback)
 {
+    s_callback = callback;
+
     /* Debug pins: plain outputs, fast edges for clean analyzer captures. */
     gpio_clock_enable(DBG_PORT);
     gpio_init_output(DBG_PORT, DBG_EXTI_PIN, false);
@@ -91,6 +100,7 @@ void EXTI9_5_IRQHandler(void)
         return;
     }
     s_busy = true;
+    s_t_edge = timebase_us();   /* when the IMU said "new sample" */
 
     icm42688_cs_low();
 
@@ -127,6 +137,7 @@ void DMA2_Stream0_IRQHandler(void)
         s_errors++;
     } else if (flags & DMA_FLAG_TCIF) {
         /* Publish the buffer just filled and switch to the other one. */
+        s_t_us[s_fill] = s_t_edge;
         s_latest = (int8_t)s_fill;
         s_fill ^= 1u;
         s_samples++;
@@ -134,9 +145,13 @@ void DMA2_Stream0_IRQHandler(void)
     s_busy = false;
 
     gpio_toggle(DBG_PORT, DBG_DMA_PIN);
+
+    if (s_callback != NULL && (flags & DMA_FLAG_TCIF)) {
+        s_callback();
+    }
 }
 
-bool imu_stream_latest(uint8_t raw[ICM_DATA_LEN])
+bool imu_stream_latest(uint8_t raw[ICM_DATA_LEN], uint32_t *t_us)
 {
     /* Copy with interrupts briefly masked, so the DMA-complete handler cannot
      * switch buffers in the middle of the copy. The DMA itself keeps
@@ -146,6 +161,9 @@ bool imu_stream_latest(uint8_t raw[ICM_DATA_LEN])
     const int8_t latest = s_latest;
     if (latest >= 0) {
         memcpy(raw, &s_rx[latest][1], ICM_DATA_LEN);   /* [0]: byte received during the address */
+        if (t_us != NULL) {
+            *t_us = s_t_us[latest];
+        }
     }
     __set_PRIMASK(primask);
     return latest >= 0;

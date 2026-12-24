@@ -3,6 +3,12 @@ Phase 1 simulation tests: run the real firmware (build/app.elf) on a
 simulated Nucleo-F446RE and check what it does from the outside, the way
 you would with a terminal and a logic analyzer.
 
+These are the Phase 1 checks that still apply after Phase 2 (LED, clock,
+start-up text, IMU on SPI). Since Phase 2 the firmware sends binary frames
+instead of text lines, so the sample checks moved to renode/phase2.robot,
+and the echo is gone (USART2 receive is not used any more). This board has
+no SD card: the firmware notices and carries on without logging.
+
 Run from the repository root, after building:
     renode-test renode/phase1.robot
 
@@ -40,10 +46,6 @@ LED Should Be
     [Arguments]             ${expected}
     ${state}=               Execute Command         sysbus.gpioPortA.LD2 State
     Should Be Equal         ${state.strip()}        ${expected}
-
-Set IMU
-    [Arguments]             ${property}             ${value}
-    Execute Command         sysbus.spi1.imu ${property} ${value}
 
 Read Register
     [Arguments]             ${address}
@@ -90,33 +92,16 @@ System Clock Runs From The PLL
 Prints A Banner Over USART2
     Create Nucleo
     Start Emulation
-    Wait For Line On Uart   motion-node: Phase 1 bring-up
+    Wait For Line On Uart   motion-node: Phase 2 (FreeRTOS)
     Wait For Line On Uart   clock: PLL, SYSCLK 84000000 Hz, PCLK1 42000000 Hz, PCLK2 84000000 Hz
-
-Echoes What It Receives
-    [Documentation]         Characters go in through the RX interrupt and ring buffer and come
-    ...                     back out through the TX ring buffer and interrupt.
-    Create Nucleo
-    Start Emulation
-    Wait For Line On Uart   Type something
-    Write Line To Uart      hello motion node
-    Write Line To Uart      second line works too
 
 Finds The IMU Over SPI
     [Documentation]         The firmware reads WHO_AM_I (register 0x75) over SPI1 and expects 0x47.
+    ...                     The message now travels inside a binary TEXT frame; its text ends
+    ...                     with a new line, so the terminal tester still finds it.
     Create Nucleo
     Start Emulation
     Wait For Line On Uart   imu: ICM-42688-P found (WHO_AM_I = 0x47)
-
-Streams 1000 Samples Per Second
-    [Documentation]         Step 5: every data-ready pulse (1 kHz) on PC7 starts a DMA transfer.
-    ...                     The firmware counts completed transfers and prints the count each
-    ...                     second; none may be missed and the DMA must report no errors.
-    Create Nucleo
-    Start Emulation
-    Wait For Line On Uart   imu: streaming with EXTI (PC7) + DMA2
-    Wait For Line On Uart   stream: (999|1000|1001) samples/s, 0 missed, 0 errors    treatAsRegex=true
-    Wait For Line On Uart   stream: (999|1000|1001) samples/s, 0 missed, 0 errors    treatAsRegex=true
 
 Chip Select Is Released Between Transfers
     [Documentation]         PB6 (IMU chip select) must be high whenever no transfer is running.
@@ -126,22 +111,3 @@ Chip Select Is Released Between Transfers
     ${odr}=                 Read Register           0x40020414
     ${cs}=                  Evaluate                (${odr} >> 6) & 1
     Should Be Equal As Integers     ${cs}       1
-
-Prints IMU Samples
-    [Documentation]         Board lying flat: about +1 g on Z, nothing on X and Y, no rotation.
-    ...                     The model reports 25 C.
-    Create Nucleo
-    Start Emulation
-    Wait For Line On Uart   imu: acc[g] +0.000 +0.000 +1.000 | gyr[dps] +0.0 +0.0 +0.0 | T 25.0 C
-
-Samples Follow Tilt And Rotation
-    [Documentation]         Change what the simulated IMU "feels" and check the printed values
-    ...                     follow. This exercises the whole path: burst read, byte order, sign,
-    ...                     and the LSB-to-g / LSB-to-dps scale factors.
-    Create Nucleo
-    Start Emulation
-    Wait For Line On Uart   imu: ICM-42688-P found
-    Set IMU                 AccelerationX           0.5
-    Set IMU                 AccelerationZ           -0.866
-    Set IMU                 AngularRateY            -90
-    Wait For Line On Uart   imu: acc[g] +0.500 +0.000 -0.866 | gyr[dps] +0.0 -90.0 +0.0

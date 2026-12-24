@@ -3,11 +3,15 @@
 
 # Usage (from the repository root):
 #   renode renode/nucleo_f446re.resc
-# then type "start" in the Monitor window. Another firmware file:
+# then type "start" in the Monitor window, and watch the output with
+# ./run.sh plot (see the end of this file). Another firmware file:
 #   renode -e '$elf=@path/to/other.elf' renode/nucleo_f446re.resc
 
 $name?="nucleo-f446re"
 $elf?=@build/app.elf
+# The microSD card: a file holding a FAT32 disk image. "./run.sh build"
+# makes an empty one (build/sd.img); ./run.sh sdls lists what is on it.
+$sdimage?=@build/sd.img
 
 # Our own model of the ICM-42688-P IMU (compiled by Renode when loaded).
 include @renode/models/ICM42688P.cs
@@ -17,5 +21,30 @@ machine LoadPlatformDescription @renode/nucleo_f446re.repl
 
 sysbus LoadELF $elf
 
-# Open a window showing what the firmware prints on USART2.
-showAnalyzer sysbus.usart2
+# Put the card on SPI2 (CS = PB12 on the real board; Renode's card model
+# does not need it). Arguments: image file, SPI bus, size in bytes, keep
+# changes in the file, a name.
+#
+# Why 1 GiB and not a modern 4+ GB (SDHC) card: Renode 1.16's card model
+# sends the CMD58 answer (the OCR register) with its bytes in reverse order,
+# so the firmware would read "standard capacity" from an SDHC card and use
+# the wrong addresses. Cards of 2 GB and less ARE standard capacity, so the
+# reversed byte does not matter. The real board uses an SDHC card; the
+# only difference in the driver is one line (card_address() in sdcard.c).
+machine SdCardFromFile $sdimage sysbus.spi2 1073741824 true "sdcard"
+
+# Every IMU transfer writes DMA and SPI register bits that Renode does not
+# model (DMA "clear flag" bits, SPI TXDMAEN). It warns about each one,
+# thousands of times per second, burying everything else. They are
+# harmless here, so show only errors from these two peripherals.
+logLevel 3 sysbus.dma2
+logLevel 3 sysbus.spi1
+
+# USART2 -> TCP port 3456. Since Phase 2 the firmware sends binary frames,
+# which a text window would show as gibberish; instead, connect the decoder
+# or the live plot to the port:
+#   python3 host/telemetry.py tcp://localhost:3456
+#   python3 host/telemetry_plot.py tcp://localhost:3456     (or ./run.sh plot)
+# The last "false": do not wait for a connection before running.
+emulation CreateServerSocketTerminal 3456 "telemetry" false
+connector Connect sysbus.usart2 telemetry

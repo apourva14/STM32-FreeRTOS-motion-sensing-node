@@ -8,8 +8,8 @@
  * drivers/uart.c (it sends to USART2). _sbrk, which hands out heap memory
  * starting at the linker symbol "end", comes from nosys.specs.
  *
- * _getpid and _kill are pulled in by float printing (-u _printf_float), which
- * can call abort(), which tries to "kill this process". There are no
+ * _getpid and _kill can be pulled in by the C library: abort() tries to
+ * "kill this process". There are no
  * processes here, so they just fail.
  */
 #include <errno.h>

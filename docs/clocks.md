@@ -28,9 +28,11 @@ SYSCLK 84 MHz ─ AHB  /1 ──> HCLK  84 MHz   CPU, SysTick, DMA, GPIO, memory
 
 | Used by | Clock | Formula | Result |
 |---|---|---|---|
-| SysTick, 1 ms | HCLK 84 MHz | `LOAD = 84 000 000 / 1000 - 1` | 83 999 |
+| SysTick = FreeRTOS tick, 0.5 ms (Phase 2; Phase 1 used 1 ms) | HCLK 84 MHz | `LOAD = configCPU_CLOCK_HZ / configTICK_RATE_HZ - 1 = 84 000 000 / 2000 - 1` (FreeRTOS's port.c sets it) | 41 999 |
+| TIM2, 1 µs counter (Phase 2) | 2 × PCLK1 = 84 MHz (APB1 timers run at twice PCLK1 when APB1 is divided) | `PSC = 84 000 000 / 1 000 000 - 1` | 83 |
 | USART2, 115200 baud | PCLK1 42 MHz | `BRR = (42 000 000 + 57 600) / 115 200` | 365 (0x16D), error 0.03 % |
 | SPI1 (IMU) | PCLK2 84 MHz | `BR = /32` | 2.625 MHz (raise later; the IMU allows 24 MHz) |
+| SPI2 (SD card) start-up / after (Phase 2) | PCLK1 42 MHz | `BR = /128`, then `/8` | 328 kHz (the spec wants < 400 kHz), then 5.25 MHz |
 
 ## Checks
 

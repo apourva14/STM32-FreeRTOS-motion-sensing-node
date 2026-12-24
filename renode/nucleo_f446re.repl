@@ -42,3 +42,9 @@ gpioPortB:
 // the Renode version you run.
 spi1:
     DMARecieve -> dma2@0
+
+// TIM2 is the firmware's microsecond clock (firmware/drivers/timebase.c).
+// stm32f4.repl models it counting at 10 MHz; on our board its input clock
+// is 84 MHz (2 x PCLK1), and the firmware divides that down to 1 MHz.
+timer2:
+    frequency: 84000000
